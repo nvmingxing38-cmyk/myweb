@@ -1,0 +1,4047 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#080c11">
+  <title>卫戍协议 · 经济路线推演器</title>
+  <meta name="description" content="《明日方舟》卫戍协议·规程·序列 I 的多回合资金推演器：按你设定的升本、刷新和购牌计划，查看逐回合可用资金、计划支出、实际支出、缺口与风险距离。非官方工具，不判断最优路线。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f14'/%3E%3Cpath d='M14 46 L26 32 L37 40 L50 18' stroke='%23f0b35b' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <style>
+/* =========================================================
+   卫戍协议 · 经济路线推演器
+   深色终端风；无外部字体/图片依赖
+   ========================================================= */
+
+:root {
+  --bg: #080c11;
+  --bg-2: #0c131b;
+  --panel: #101923;
+  --panel-2: #0d151e;
+  --panel-3: #152232;
+  --line: #223244;
+  --line-soft: rgba(255, 255, 255, 0.07);
+  --text: #e8eef6;
+  --muted: #91a4b8;
+  --muted-2: #6f8397;
+  --gold: #f0b35b;
+  --gold-2: #ffd28a;
+  --gold-soft: rgba(240, 179, 91, 0.14);
+  --teal: #54d6b2;
+  --teal-soft: rgba(84, 214, 178, 0.12);
+  --red: #ff6b6b;
+  --red-soft: rgba(255, 107, 107, 0.12);
+  --blue: #7cb8ff;
+  --shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --font: "Segoe UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  --mono: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(1000px 600px at 85% -10%, rgba(240, 179, 91, 0.09), transparent 60%),
+    radial-gradient(800px 500px at 0% 15%, rgba(84, 214, 178, 0.07), transparent 55%),
+    linear-gradient(180deg, #080c11 0%, #090e15 45%, #080c11 100%);
+  color: var(--text);
+  font-family: var(--font);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,0.55), transparent 70%);
+  z-index: 0;
+}
+
+a { color: var(--gold-2); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+button, input, select { font: inherit; }
+
+button { cursor: pointer; }
+
+.wrap {
+  width: min(1280px, calc(100% - 48px));
+  margin: 0 auto;
+  position: relative;
+  z-index: 1;
+}
+
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: -60px;
+  background: var(--gold);
+  color: #14100a;
+  padding: 10px 14px;
+  border-radius: 8px;
+  z-index: 100;
+  font-weight: 700;
+}
+.skip-link:focus { top: 12px; }
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* ---------- header ---------- */
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(8, 12, 17, 0.78);
+  border-bottom: 1px solid var(--line-soft);
+  backdrop-filter: blur(14px);
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: 66px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.brand:hover { text-decoration: none; }
+.brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--gold-soft);
+  color: var(--gold);
+  border: 1px solid rgba(240, 179, 91, 0.28);
+  font-size: 14px;
+}
+.brand-text { display: inline-flex; align-items: baseline; gap: 8px; }
+.brand-sub { color: var(--muted); font-weight: 500; font-size: 12px; letter-spacing: 0.04em; }
+
+.top-nav {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.top-nav a {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 7px 10px;
+  border-radius: 8px;
+}
+.top-nav a:hover { color: var(--text); background: rgba(255,255,255,0.04); text-decoration: none; }
+
+.version-chip {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--gold-2);
+  border: 1px solid rgba(240, 179, 91, 0.25);
+  background: rgba(240, 179, 91, 0.08);
+  border-radius: 999px;
+  padding: 5px 10px;
+  white-space: nowrap;
+}
+
+/* ---------- typography ---------- */
+
+.eyebrow {
+  margin: 0 0 10px;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+  font-weight: 700;
+}
+.eyebrow .dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--teal);
+  margin-right: 7px;
+  box-shadow: 0 0 12px rgba(84, 214, 178, 0.8);
+}
+h1, h2, h3 { margin: 0; line-height: 1.22; letter-spacing: -0.01em; }
+h1 { font-size: clamp(32px, 3.4vw, 48px); font-weight: 800; }
+h1 span { color: var(--gold); }
+h2 { font-size: clamp(24px, 2.6vw, 34px); font-weight: 800; }
+h3 { font-size: 16px; font-weight: 700; }
+
+.game-tag {
+  color: var(--muted-2);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  margin: 0 0 10px;
+}
+.lede {
+  color: var(--muted);
+  font-size: 15px;
+  max-width: 58ch;
+  margin: 18px 0 0;
+}
+
+.hint {
+  color: var(--muted-2);
+  font-size: 11.5px;
+  line-height: 1.55;
+  margin: 6px 0 0;
+}
+.warn { color: #f4c37d; }
+
+/* ---------- hero ---------- */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(340px, 0.88fr);
+  gap: 48px;
+  align-items: center;
+  padding: 70px 0 44px;
+}
+
+.hero-copy { min-width: 0; }
+
+.hero-flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 18px;
+}
+.hero-flow span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 10.5px;
+  border: 1px solid var(--line-soft);
+  background: rgba(255,255,255,0.018);
+  border-radius: 999px;
+  padding: 4px 9px;
+}
+.hero-flow b {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--gold-soft);
+  color: var(--gold-2);
+  font-family: var(--mono);
+  font-size: 9px;
+}
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 11px 18px;
+  font-weight: 700;
+  font-size: 14px;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.btn:hover { text-decoration: none; transform: translateY(-1px); }
+.btn.primary {
+  background: linear-gradient(180deg, #f6c477, #e3a247);
+  color: #1b1207;
+  box-shadow: 0 10px 30px rgba(240, 179, 91, 0.22);
+}
+.btn.primary:hover { background: linear-gradient(180deg, #ffd28a, #edb25a); }
+.btn.ghost {
+  background: rgba(255,255,255,0.035);
+  border-color: var(--line);
+  color: var(--text);
+}
+.btn.ghost:hover { border-color: rgba(240, 179, 91, 0.5); background: rgba(240, 179, 91, 0.06); }
+.btn.small { padding: 8px 12px; font-size: 12px; }
+
+.hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 24px;
+  color: var(--muted-2);
+  font-size: 11.5px;
+}
+.hero-meta span { position: relative; padding-left: 12px; }
+.hero-meta span::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.7em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.hero-meta span:first-child::before { background: var(--teal); }
+.hero-meta span:last-child::before { background: var(--red); }
+
+.hero-card {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.035), transparent 45%),
+    var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: var(--shadow);
+  position: relative;
+  overflow: hidden;
+}
+.hero-card::after {
+  content: "";
+  position: absolute;
+  right: -80px;
+  top: -80px;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(240,179,91,0.16), transparent 70%);
+  pointer-events: none;
+}
+.mini-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.mini-title { font-size: 12px; color: var(--muted); letter-spacing: 0.08em; }
+.mini-badge {
+  font-size: 10px;
+  color: var(--muted-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.mini-chart {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  height: 130px;
+  align-items: end;
+  padding: 8px 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.mini-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  position: relative;
+  gap: 4px;
+}
+.mini-col i {
+  display: block;
+  width: 8px;
+  border-radius: 3px 3px 0 0;
+  background: rgba(124, 184, 255, 0.35);
+}
+.mini-col i.plan {
+  position: absolute;
+  width: 8px;
+  background: transparent;
+  border: 1px dashed rgba(255, 107, 107, 0.7);
+  border-bottom: 0;
+}
+.mini-col b { font-family: var(--mono); font-size: 10px; color: var(--gold-2); margin-top: 4px; }
+.mini-col span { font-family: var(--mono); font-size: 9px; color: var(--muted-2); }
+.mini-rows { margin-top: 14px; display: grid; gap: 8px; }
+.mini-rows div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11.5px;
+  color: var(--muted);
+  padding: 7px 9px;
+  background: rgba(255,255,255,0.025);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+}
+.mini-rows b { color: var(--text); font-family: var(--mono); font-size: 11px; white-space: nowrap; }
+.mini-note { margin: 10px 0 0; color: var(--muted-2); font-size: 10.5px; }
+
+/* ---------- section head ---------- */
+
+.summary-section, .rules, .about { padding: 42px 0; }
+
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 20px;
+}
+.section-note {
+  color: var(--muted-2);
+  font-size: 12px;
+  max-width: 48ch;
+  margin: 0;
+  text-align: right;
+}
+
+/* ---------- route cards ---------- */
+
+.route-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.route-card {
+  appearance: none;
+  text-align: left;
+  width: 100%;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.025), transparent 40%),
+    var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px;
+  color: var(--text);
+  transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+  position: relative;
+  overflow: hidden;
+}
+.route-card:hover { border-color: rgba(240, 179, 91, 0.4); transform: translateY(-2px); }
+.route-card[aria-pressed="true"] {
+  border-color: rgba(240, 179, 91, 0.7);
+  background:
+    linear-gradient(180deg, rgba(240,179,91,0.08), transparent 45%),
+    var(--panel);
+  box-shadow: 0 0 0 1px rgba(240,179,91,0.18) inset;
+}
+.route-card .card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.route-title { display: flex; align-items: center; gap: 9px; }
+.route-letter {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--line);
+  color: var(--gold);
+}
+.route-letter.b { color: var(--teal); }
+.route-letter.c { color: var(--blue); }
+.route-card .route-name { display: block; font-size: 15px; font-weight: 700; line-height: 1.22; }
+.route-card .card-desc { display: block; color: var(--muted); font-size: 11.5px; min-height: 3.2em; margin: 0 0 14px; }
+.route-card .card-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  border-top: 1px solid var(--line-soft);
+  padding-top: 12px;
+}
+.route-card .metric { display: block; }
+.metric { min-width: 0; }
+.metric span { display: block; color: var(--muted-2); font-size: 10px; }
+.metric strong { display: block; font-family: var(--mono); font-size: 14px; color: var(--text); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.metric strong.gold { color: var(--gold-2); }
+.metric strong.red { color: var(--red); }
+.card-badge {
+  font-size: 10px;
+  color: var(--muted-2);
+  border: 1px solid var(--line);
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.card-badge.good { color: var(--teal); border-color: rgba(84,214,178,0.3); background: var(--teal-soft); }
+.card-badge.bad { color: var(--red); border-color: rgba(255,107,107,0.3); background: var(--red-soft); }
+
+/* ---------- workbench ---------- */
+
+.workbench {
+  display: grid;
+  grid-template-columns: 372px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+  padding: 12px 0 48px;
+}
+
+.controls {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px;
+  position: sticky;
+  top: 82px;
+  max-height: calc(100vh - 100px);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.controls::-webkit-scrollbar { width: 8px; }
+.controls::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
+
+.controls-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.controls-head h2 { font-size: 22px; }
+.text-btn {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: var(--gold-2);
+  font-size: 11.5px;
+  padding: 4px 2px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.text-btn:hover { color: #fff; }
+
+fieldset {
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+  margin: 0;
+  padding: 16px 0 2px;
+}
+fieldset:first-of-type { border-top: 0; padding-top: 0; }
+legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin-bottom: 10px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 700;
+}
+legend + * { clear: both; }
+
+.field { display: block; margin-bottom: 10px; }
+.field > span { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 5px; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.field-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.field-row .field { margin-bottom: 10px; }
+
+input[type="number"], input[type="text"], select {
+  width: 100%;
+  min-height: 38px;
+  background: #0a1119;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+select { font-family: var(--font); font-size: 12.5px; }
+input:hover, select:hover { border-color: #31465c; }
+input:focus, select:focus {
+  border-color: rgba(240, 179, 91, 0.7);
+  box-shadow: 0 0 0 3px rgba(240, 179, 91, 0.1);
+  outline: none;
+}
+input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--gold); min-height: 0; }
+
+.inline-actions { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; flex-wrap: wrap; }
+.inline-actions .hint { margin: 0; }
+
+.route-block {
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  padding: 10px;
+  margin: 10px 0;
+  background: rgba(255,255,255,0.018);
+}
+.route-block-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.route-block-head h3 { font-size: 12px; color: var(--muted); font-weight: 600; }
+.plan-actions { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 6px; }
+.plan-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 4px 0 6px; }
+.plan-table { min-width: 420px; font-size: 10.5px; }
+.plan-table th, .plan-table td { padding: 4px 5px; border-bottom: 1px solid var(--line-soft); text-align: left; }
+.plan-table thead th { color: var(--muted-2); font-size: 9.5px; font-weight: 600; }
+.plan-table tbody th { color: var(--gold-2); font-family: var(--mono); font-weight: 600; white-space: nowrap; }
+.plan-table select, .plan-table input { min-height: 30px; padding: 4px 5px; font-size: 10.5px; }
+.plan-table input { width: 64px; }
+.plan-table select { width: 76px; }
+@media (max-width: 520px) {
+  .plan-table { min-width: 380px; }
+  .plan-table input { width: 58px; }
+}
+.route-dot {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--line);
+  color: var(--gold);
+}
+.route-dot.b { color: var(--teal); }
+.route-dot.c { color: var(--blue); }
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  color: var(--text);
+  margin: 2px 0 8px;
+  cursor: pointer;
+}
+.deposit-fields { margin-top: 4px; }
+.bounty-list { display: grid; gap: 10px; margin-top: 8px; }
+.bounty-card {
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  padding: 10px;
+  background: rgba(255,255,255,0.018);
+}
+.bounty-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.bounty-round {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--gold-2);
+  border: 1px solid rgba(240,179,91,0.25);
+  background: var(--gold-soft);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.bounty-card .field-row { gap: 6px; }
+.bounty-card .field { margin-bottom: 6px; }
+.outcome-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.outcome-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 7px;
+  font-size: 10.5px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.outcome-chip:has(input:checked) { border-color: rgba(84,214,178,0.45); color: var(--teal); background: var(--teal-soft); }
+.outcome-chip input { width: 14px; height: 14px; }
+.outcome-actions { display: flex; gap: 12px; margin: 2px 0 2px; }
+.econ-add { display: flex; gap: 6px; margin: 8px 0; align-items: stretch; }
+.econ-add select { flex: 1 1 auto; min-width: 0; }
+.econ-list { display: grid; gap: 8px; }
+.econ-row {
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  padding: 8px;
+  background: rgba(255,255,255,0.018);
+}
+.econ-row-head { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.econ-label { flex: 1 1 auto; min-width: 0; }
+.econ-remove {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(255,107,107,0.06);
+  color: var(--red);
+  font-size: 16px;
+  line-height: 1;
+}
+.econ-remove:hover { border-color: rgba(255,107,107,0.5); background: rgba(255,107,107,0.12); }
+.econ-row .field-row.three { gap: 6px; }
+.econ-row .field { margin-bottom: 4px; }
+.econ-row .field > span { font-size: 10.5px; }
+.econ-end-wrap { margin-bottom: 0; }
+.econ-empty { margin: 4px 0 0; }
+.control-actions { display: flex; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
+.placeholder-card {
+  border: 1px dashed rgba(255,255,255,0.14);
+  border-radius: 10px;
+  padding: 10px;
+  margin-top: 12px;
+  background: rgba(255,255,255,0.012);
+}
+.placeholder-card .route-block-head { margin-bottom: 4px; }
+.placeholder-card .route-dot { color: var(--muted); }
+.placeholder-card .hint { margin: 0; }
+
+/* ---------- results ---------- */
+
+.results { min-width: 0; }
+.results-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.results-head h2 { font-size: clamp(22px, 2.2vw, 28px); }
+.result-meta { color: var(--muted-2); font-size: 11px; text-align: right; max-width: 45ch; margin: 0; }
+.result-disclaimer { color: var(--muted-2); font-size: 10.5px; margin: -4px 0 10px; }
+
+.status-banner {
+  border: 1px solid rgba(240, 179, 91, 0.22);
+  background: linear-gradient(90deg, rgba(240,179,91,0.08), rgba(240,179,91,0.02));
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: #e7c996;
+  font-size: 11.5px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+.status-banner p { margin: 0; }
+.status-banner:empty { display: none; }
+.status-banner strong { color: var(--gold-2); }
+
+.reading-guide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: rgba(255,255,255,0.018);
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.reading-guide span { display: inline-flex; align-items: flex-start; gap: 6px; }
+.reading-guide b {
+  flex: 0 0 auto;
+  color: var(--gold-2);
+  font-family: var(--mono);
+  font-size: 9px;
+  border: 1px solid rgba(240,179,91,0.25);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.route-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.route-tab {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: rgba(255,255,255,0.025);
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 7px 11px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.route-tab:hover { color: var(--text); border-color: #34495f; }
+.route-tab[aria-pressed="true"] {
+  color: #1b1207;
+  background: var(--gold);
+  border-color: var(--gold);
+}
+.route-tab .tab-letter { font-family: var(--mono); margin-right: 5px; }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 14px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.12);
+}
+.panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.panel-head h3 { font-size: 15px; }
+.panel-sub { color: var(--muted-2); font-size: 11px; margin: 4px 0 0; }
+.route-chip {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--gold-2);
+  border: 1px solid rgba(240,179,91,0.25);
+  background: var(--gold-soft);
+  border-radius: 999px;
+  padding: 4px 9px;
+  white-space: nowrap;
+}
+
+.legend { display: flex; flex-wrap: wrap; gap: 10px; color: var(--muted-2); font-size: 10.5px; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.swatch { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.swatch.avail { background: rgba(124,184,255,0.45); }
+.swatch.plan { background: transparent; border: 1px dashed rgba(255,107,107,0.8); }
+.swatch.actual { background: var(--gold); }
+.swatch.gap { background: var(--red); border-radius: 50%; }
+
+.chart-scroll { overflow-x: auto; overflow-y: hidden; }
+.chart-scroll-hint { display: none; margin: 6px 0 0; }
+@media (max-width: 640px) { .chart-scroll-hint { display: block; } }
+.chart { min-width: 720px; }
+.chart svg { display: block; width: 100%; height: auto; }
+.chart text { font-family: var(--mono); fill: var(--muted-2); font-size: 9px; }
+.chart .axis { stroke: rgba(255,255,255,0.09); }
+.chart .grid { stroke: rgba(255,255,255,0.05); }
+.chart .bar-avail { fill: rgba(124,184,255,0.35); }
+.chart .bar-plan { fill: rgba(255,107,107,0.05); stroke: rgba(255,107,107,0.75); stroke-width: 1; stroke-dasharray: 3 2; }
+.chart .bar-actual { fill: var(--gold); }
+.chart .gap-line { stroke: var(--red); stroke-width: 1.5; }
+.chart .gap-dot { fill: var(--red); }
+.chart .up-mark { fill: var(--teal); }
+.chart .x-label { fill: var(--muted-2); }
+.chart .x-label.up { fill: var(--teal); font-weight: 700; }
+
+.level-strip-wrap { margin-top: 12px; border-top: 1px solid var(--line-soft); padding-top: 10px; }
+.level-strip-head { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 11px; margin-bottom: 6px; }
+.level-strip-scroll { overflow-x: auto; }
+.level-strip { display: flex; gap: 4px; min-width: 720px; }
+.level-cell {
+  flex: 1 0 0;
+  min-width: 38px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  padding: 5px 3px;
+  text-align: center;
+  background: rgba(255,255,255,0.018);
+}
+.level-cell span { display: block; font-family: var(--mono); font-size: 8px; color: var(--muted-2); }
+.level-cell b { display: block; font-family: var(--mono); font-size: 10.5px; color: var(--text); font-weight: 600; }
+.level-cell.lv-2 { background: rgba(84,214,178,0.055); }
+.level-cell.lv-3 { background: rgba(84,214,178,0.09); }
+.level-cell.lv-4 { background: rgba(124,184,255,0.08); }
+.level-cell.lv-5 { background: rgba(240,179,91,0.09); }
+.level-cell.lv-6 { background: rgba(240,179,91,0.16); border-color: rgba(240,179,91,0.3); }
+.level-cell.up { border-color: rgba(84,214,178,0.7); box-shadow: 0 0 0 1px rgba(84,214,178,0.18) inset; }
+.level-cell.up b::after { content: " ↑"; color: var(--teal); }
+
+/* ---------- tables ---------- */
+
+.table-scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+.compare-table { min-width: 780px; font-size: 11.5px; }
+.compare-table th, .compare-table td { padding: 8px 9px; border-bottom: 1px solid var(--line-soft); text-align: right; white-space: nowrap; }
+.compare-table th:first-child, .compare-table td:first-child { text-align: left; }
+.compare-table th { color: var(--muted-2); font-weight: 600; font-size: 10px; letter-spacing: 0.03em; }
+.compare-table tr.selected td { background: rgba(240,179,91,0.06); }
+.compare-table tr.selected td:first-child { box-shadow: 3px 0 0 var(--gold) inset; }
+.compare-table .route-name { font-weight: 700; color: var(--text); }
+.compare-table .muted { color: var(--muted-2); }
+.compare-table .danger { color: var(--red); }
+.compare-table .good { color: var(--teal); }
+
+.ledger-table { min-width: 840px; font-size: 11.5px; }
+.ledger-table th, .ledger-table td { padding: 8px 9px; border-bottom: 1px solid var(--line-soft); text-align: right; white-space: nowrap; }
+.ledger-table th { color: var(--muted-2); font-weight: 600; font-size: 10px; letter-spacing: 0.03em; }
+.ledger-table th:first-child, .ledger-table td:first-child { text-align: left; }
+.ledger-table td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.ledger-table td:first-child { font-family: var(--font); }
+.ledger-table tr.ledger-row { cursor: pointer; }
+.ledger-table tr.ledger-row:hover td { background: rgba(255,255,255,0.025); }
+.ledger-table tr.ledger-row.open td { background: rgba(240,179,91,0.055); }
+.ledger-table tr.ledger-row td:first-child { color: var(--gold-2); font-weight: 700; }
+.ledger-table .row-toggle {
+  appearance: none; border: 0; background: none; color: inherit; font: inherit; padding: 0; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.ledger-table .row-toggle::before { content: "＋"; color: var(--muted-2); font-size: 10px; }
+.ledger-table tr.open .row-toggle::before { content: "－"; color: var(--gold); }
+.ledger-table .tag {
+  display: inline-block; font-family: var(--font); font-size: 9px; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line);
+  color: var(--muted); margin-left: 4px;
+}
+.ledger-table .tag.up { color: var(--teal); border-color: rgba(84,214,178,0.3); background: var(--teal-soft); }
+.ledger-table .tag.gap { color: var(--red); border-color: rgba(255,107,107,0.3); background: var(--red-soft); }
+.ledger-table .tag.defer { color: #f4c37d; border-color: rgba(240,179,91,0.3); background: var(--gold-soft); }
+.ledger-table .num-pos { color: var(--teal); }
+.ledger-table .num-neg { color: var(--red); }
+.detail-row td { padding: 0 !important; background: #0a1119; }
+.detail-row .detail {
+  padding: 12px 14px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  font-family: var(--font);
+  font-size: 11.5px;
+  color: var(--muted);
+  text-align: left;
+  white-space: normal;
+}
+.detail .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; }
+.detail .detail-line { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed var(--line-soft); padding: 3px 0; }
+.detail .detail-line b { color: var(--text); font-family: var(--mono); font-weight: 500; }
+.detail .detail-note { grid-column: 1 / -1; color: var(--muted-2); margin: 5px 0 0; }
+.detail .rule-tag { font-size: 9.5px; color: var(--gold-2); border: 1px solid rgba(240,179,91,0.25); padding: 1px 5px; border-radius: 4px; margin-right: 4px; }
+
+.table-footnote { color: var(--muted-2); font-size: 10.5px; margin: 10px 0 0; }
+
+/* ---------- rules ---------- */
+
+.rule-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: center;
+  margin: 0 0 14px;
+  color: var(--muted-2);
+  font-size: 11px;
+}
+.rule-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.rule-legend .status { font-style: normal; }
+.rules-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.rule-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px;
+}
+.rule-card h3 { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 10px; }
+.rule-card p, .rule-card li { color: var(--muted); font-size: 12.5px; }
+.rule-card ul { padding-left: 18px; margin: 8px 0; }
+.rule-card li { margin: 4px 0; }
+.status {
+  display: inline-block;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  font-weight: 700;
+}
+.status.confirmed { color: var(--teal); border-color: rgba(84,214,178,0.3); background: var(--teal-soft); }
+.status.pending { color: var(--gold-2); border-color: rgba(240,179,91,0.3); background: var(--gold-soft); }
+
+.rule-table { width: 100%; font-size: 11.5px; margin: 8px 0 10px; }
+.rule-table th, .rule-table td { padding: 5px 6px; border-bottom: 1px solid var(--line-soft); text-align: left; }
+.rule-table th { color: var(--muted-2); font-weight: 600; font-size: 10px; }
+.rule-table td { color: var(--muted); }
+.rule-table td:last-child { font-family: var(--mono); color: var(--text); white-space: nowrap; }
+
+.sources {
+  margin-top: 16px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px;
+}
+.sources h3 { font-size: 13px; margin-bottom: 8px; }
+.sources ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.sources li { font-size: 12px; color: var(--muted); }
+.sources li a { color: var(--gold-2); }
+.sources li span { color: var(--muted-2); font-size: 11px; display: block; }
+.source-note { color: var(--muted-2); font-size: 10.5px; margin: 12px 0 0; border-top: 1px solid var(--line-soft); padding-top: 10px; }
+
+/* ---------- about ---------- */
+
+.about-grid { display: grid; grid-template-columns: 1.4fr 0.6fr; gap: 32px; align-items: start; }
+.about p { color: var(--muted); font-size: 13px; max-width: 70ch; }
+.about-links { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11.5px; }
+.about-links a { color: var(--gold-2); }
+.about-facts { display: grid; gap: 8px; }
+.about-facts div {
+  display: flex; justify-content: space-between; gap: 12px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+  font-size: 11.5px; color: var(--muted);
+}
+.about-facts strong { color: var(--text); font-family: var(--mono); font-weight: 500; }
+
+/* ---------- footer ---------- */
+
+.site-footer {
+  border-top: 1px solid var(--line-soft);
+  padding: 26px 0 36px;
+  margin-top: 20px;
+  background: rgba(0,0,0,0.18);
+}
+.footer-inner { display: flex; flex-direction: column; gap: 6px; }
+.site-footer p { margin: 0; color: var(--muted-2); font-size: 10.5px; }
+
+/* ---------- toast ---------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translate(-50%, 20px);
+  background: #182433;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 16px;
+  font-size: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 90;
+  box-shadow: var(--shadow);
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+.noscript { color: var(--red); padding: 20px; }
+
+/* ---------- responsive ---------- */
+
+
+/* ---------- final polish: guidance / validation / dialog ---------- */
+
+.quickstart-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.quickstart-title span { color: var(--muted-2); font-weight: 400; letter-spacing: 0; }
+.quickstart {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(255,255,255,0.018);
+}
+.quickstart li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.45;
+  min-width: 0;
+}
+.quickstart b {
+  flex: 0 0 auto;
+  color: var(--gold-2);
+  font-family: var(--mono);
+  font-size: 9px;
+  border: 1px solid rgba(240,179,91,0.25);
+  background: var(--gold-soft);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+.step-no {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(240,179,91,0.25);
+  background: var(--gold-soft);
+  color: var(--gold-2);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0;
+}
+legend { float: none; display: flex; align-items: center; gap: 7px; }
+.advanced-group {
+  border-top: 1px dashed var(--line-soft);
+  padding-top: 10px;
+  margin-top: 10px;
+}
+.advanced-group:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
+.advanced-group h4 {
+  margin: 0 0 7px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.form-error {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255,107,107,0.35);
+  border-radius: 8px;
+  background: var(--red-soft);
+  color: #ffc0c0;
+  font-size: 11px;
+}
+input[aria-invalid="true"], select[aria-invalid="true"] {
+  border-color: rgba(255,107,107,0.75) !important;
+  box-shadow: 0 0 0 3px rgba(255,107,107,0.08);
+}
+.result-updated {
+  margin: 4px 0 0;
+  color: var(--muted-2);
+  font-size: 10.5px;
+  font-family: var(--mono);
+}
+.result-updated.flash { animation: updated-flash 0.7s ease; }
+@keyframes updated-flash {
+  0% { color: var(--gold-2); }
+  100% { color: var(--muted-2); }
+}
+.legend-unit {
+  color: var(--muted-2);
+  border-left: 1px solid var(--line);
+  padding-left: 10px;
+}
+.swatch.up {
+  width: 0;
+  height: 0;
+  background: transparent;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 8px solid var(--teal);
+  border-radius: 0;
+}
+.text-btn { padding: 6px 8px; border-radius: 6px; }
+.outcome-chip:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }
+.app-dialog {
+  width: min(430px, calc(100% - 32px));
+  padding: 0;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.app-dialog::backdrop { background: rgba(0,0,0,0.62); backdrop-filter: blur(3px); }
+.app-dialog form { padding: 20px; }
+.app-dialog h3 { margin-bottom: 8px; }
+.app-dialog p { color: var(--muted); font-size: 12.5px; margin: 0 0 16px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.btn.danger {
+  background: rgba(255,107,107,0.12);
+  border-color: rgba(255,107,107,0.45);
+  color: #ffc0c0;
+}
+.btn.danger:hover { background: rgba(255,107,107,0.2); }
+@media (max-width: 640px) {
+  .quickstart { grid-template-columns: 1fr; }
+  .app-dialog form { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .result-updated.flash { animation: none; }
+  html { scroll-behavior: auto; }
+}
+
+@media (max-width: 1180px) {
+  .hero { grid-template-columns: 1fr; gap: 28px; }
+  .hero-card { max-width: 620px; }
+  .workbench { grid-template-columns: 340px minmax(0, 1fr); }
+  .route-cards { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 980px) {
+  .workbench { grid-template-columns: 1fr; }
+  .controls { position: static; max-height: none; }
+  .route-cards { grid-template-columns: 1fr; }
+  .rules-grid { grid-template-columns: 1fr; }
+  .about-grid { grid-template-columns: 1fr; gap: 20px; }
+  .section-head { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .section-note { text-align: left; }
+  .results-head { align-items: flex-start; flex-direction: column; gap: 6px; }
+  .result-meta { text-align: left; }
+}
+
+@media (max-width: 640px) {
+  .wrap { width: calc(100% - 28px); }
+  .header-inner { height: 58px; gap: 10px; }
+  .brand-sub { display: none; }
+  .top-nav { display: none; }
+  .version-chip { margin-left: auto; font-size: 10px; padding: 4px 8px; }
+  .hero { padding: 42px 0 28px; }
+  h1 { font-size: 32px; }
+  .lede { font-size: 13.5px; }
+  .hero-actions .btn { flex: 1 1 auto; }
+  .hero-card { padding: 14px; }
+  .mini-chart { height: 110px; }
+  .panel { padding: 12px; }
+  .controls { padding: 14px; }
+  .field-row.three { grid-template-columns: 1fr; gap: 0; }
+  .compare-table { min-width: 640px; }
+  .ledger-table { min-width: 0; width: 100%; }
+  .ledger-table thead { display: none; }
+  .ledger-table, .ledger-table tbody, .ledger-table tr, .ledger-table td { display: block; width: 100%; }
+  .ledger-table tr.ledger-row {
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+    margin-bottom: 8px;
+    padding: 6px 10px;
+    background: rgba(255,255,255,0.018);
+  }
+  .ledger-table tr.ledger-row td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 14px;
+    border-bottom: 1px dashed var(--line-soft);
+    padding: 5px 0;
+    text-align: right;
+    white-space: normal;
+  }
+  .ledger-table tr.ledger-row td:last-child { border-bottom: 0; }
+  .ledger-table tr.ledger-row td::before {
+    content: attr(data-label);
+    color: var(--muted-2);
+    font-family: var(--font);
+    font-size: 10.5px;
+    text-align: left;
+    flex: 0 0 auto;
+  }
+  .ledger-table tr.ledger-row td:first-child { text-align: left; font-size: 12px; }
+  .ledger-table tr.ledger-row td:first-child::before { content: ""; }
+  .ledger-table .detail-row { display: block; }
+  .ledger-table .detail-row td { padding: 0 !important; }
+  .detail .detail-grid { grid-template-columns: 1fr; }
+  .detail { font-size: 11px; }
+  .rules, .about { padding: 28px 0; }
+  .site-footer { padding-bottom: 28px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* print */
+@media print {
+  body { background: #fff; color: #111; }
+  .site-header, .hero-card, .controls, .route-tabs, .toast, .site-footer { display: none; }
+  .workbench { display: block; }
+  .panel, .rule-card { border-color: #ccc; box-shadow: none; }
+}
+/* ---------- readability / small-screen polish ---------- */
+section[id], main > section[id], #top, #results { scroll-margin-top: 84px; }
+.hint { font-size: 12px; }
+.field > span { font-size: 12px; }
+.status-banner { font-size: 12px; }
+.result-disclaimer { font-size: 11.5px; }
+.table-footnote { font-size: 11px; }
+.reading-guide { font-size: 11px; }
+.quickstart li { font-size: 11px; }
+.result-updated { max-width: 54ch; }
+.chart-scroll, .level-strip-scroll, .table-scroll { -webkit-overflow-scrolling: touch; }
+.chart-scroll { padding-bottom: 2px; }
+.route-card:focus-visible, .route-tab:focus-visible, .outcome-chip:focus-within, .econ-remove:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+@media (max-width: 520px) {
+  .field-row, .bounty-card .field-row { grid-template-columns: 1fr; gap: 0; }
+  .field-row .field { margin-bottom: 10px; }
+  .econ-add { flex-direction: column; }
+  .econ-add .btn { width: 100%; }
+  .outcome-chip { font-size: 11px; padding: 5px 8px; }
+  .result-updated { max-width: none; }
+}
+@media (max-width: 640px) {
+  .panel-head { flex-wrap: wrap; }
+  .panel-head .legend { width: 100%; }
+  .ledger-panel .panel-head { align-items: flex-start; }
+  .hero-flow { gap: 5px; }
+  .hero-flow span { font-size: 10px; }
+}
+.mobile-result-jump { display: none; }
+@media (max-width: 980px) {
+  .mobile-result-jump {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    right: 14px;
+    bottom: 16px;
+    z-index: 35;
+    background: var(--gold);
+    color: #171006;
+    border: 1px solid var(--gold-2);
+    border-radius: 999px;
+    padding: 9px 14px;
+    font-size: 12px;
+    font-weight: 800;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.35);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+  .mobile-result-jump:hover { text-decoration: none; background: var(--gold-2); }
+.mobile-result-jump.is-hidden { opacity: 0; pointer-events: none; transform: translateY(8px); }
+}
+@media (max-width: 980px) {
+  .controls { padding-bottom: 58px; }
+}
+/* ---------- time / risk ---------- */
+.card-risk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line-soft);
+  color: var(--muted-2);
+  font-size: 10.5px;
+}
+.risk-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 14px;
+  margin: 0 0 12px;
+  padding: 9px 11px;
+  border: 1px solid rgba(84,214,178,0.22);
+  border-radius: 9px;
+  background: linear-gradient(90deg, rgba(84,214,178,0.075), rgba(84,214,178,0.015));
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.risk-summary strong { color: var(--teal); font-size: 12px; }
+.risk-summary b { color: var(--muted-2); font-weight: 600; margin-right: 3px; }
+.risk-kicker { color: var(--muted-2); font-size: 10px; letter-spacing: 0.08em; }
+.compare-table { min-width: 820px; }
+@media (max-width: 640px) {
+  .risk-summary { gap: 4px 9px; }
+  .risk-summary strong { width: 100%; }
+  .card-risk { font-size: 10px; }
+}
+
+</style>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="回到顶部">
+        <span class="brand-mark" aria-hidden="true">◈</span>
+        <span class="brand-text">卫戍协议<span class="brand-sub">经济路线推演器</span></span>
+      </a>
+      <nav class="top-nav" aria-label="页面导航">
+        <a href="#summary">概览</a>
+        <a href="#workbench">推演</a>
+        <a href="#rules">规则</a>
+        <a href="#about">说明</a>
+      </nav>
+      <span class="version-chip" title="游戏版本 2026-12-02；规则核对 2026-12-05">2026-12-02 版本</span>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap" id="top">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="dot"></span> 非官方 · 逐回合经济账本</p>
+        <p class="game-tag">《明日方舟》 / 卫戍协议 · 规程 · 序列 I</p>
+        <h1>把升本、停留、搜牌的取舍，<br><span>摊开成一张账本。</span></h1>
+        <p class="lede">
+          它不模拟战斗，也不推荐阵容。你设定目标和假设，它只演算后果：
+          在给定的收入、升级价和预算下，三种安排分别会在哪一回合缺钱、哪一回合升本、最后剩下多少。
+          它不判断哪条路线更好。
+        </p>
+        <div class="hero-flow" aria-label="使用顺序">
+          <span><b>1</b>填局面</span>
+          <span><b>2</b>设预算</span>
+          <span><b>3</b>看图表与账本</span>
+        </div>
+        <div class="hero-actions">
+          <a class="btn primary" href="#workbench">开始推演</a>
+          <a class="btn ghost" href="#rules">先看规则与假设</a>
+        </div>
+        <div class="hero-meta">
+          <span>升级价：同盟/极速已确认</span>
+          <span>收入：n18 实测 4→11</span>
+          <span>悬赏：可选情景</span>
+          <span>目标：由你设定</span>
+        </div>
+      </div>
+
+      <aside class="hero-card" aria-label="账本示意">
+        <div class="mini-head">
+          <span class="mini-title">R1–R5 · 资金流</span>
+          <span class="mini-badge">示意</span>
+        </div>
+        <div class="mini-chart" aria-hidden="true">
+          <div class="mini-col"><i style="height:28%"></i><i class="plan" style="height:35%"></i><b>4</b><span>R1</span></div>
+          <div class="mini-col"><i style="height:42%"></i><i class="plan" style="height:30%"></i><b>5</b><span>R2</span></div>
+          <div class="mini-col"><i style="height:52%"></i><i class="plan" style="height:56%"></i><b>6</b><span>R3</span></div>
+          <div class="mini-col"><i style="height:66%"></i><i class="plan" style="height:72%"></i><b>7</b><span>R4</span></div>
+          <div class="mini-col"><i style="height:78%"></i><i class="plan" style="height:62%"></i><b>8</b><span>R5</span></div>
+        </div>
+        <div class="mini-rows">
+          <div><span>路线 A · 尽快升本</span><b>R2 → L2</b></div>
+          <div><span>路线 B · 停留搜牌</span><b>R4 → L2</b></div>
+          <div><span>路线 C · 自定义</span><b>R5 → L3</b></div>
+        </div>
+        <p class="mini-note">示意图，不是当前输入的结果。</p>
+      </aside>
+    </section>
+
+    <section class="wrap summary-section" id="summary" aria-labelledby="summary-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">资金概览</p>
+          <h2 id="summary-title">三种情景，三种花钱节奏</h2>
+        </div>
+        <p class="section-note">卡片随输入实时变化；点击卡片切换下方图表和账本。默认“独立 · 5–20（n18）”，收入用 n18 实测表。</p>
+      </div>
+      <div class="route-cards" id="route-cards"></div>
+    </section>
+
+    <section class="wrap workbench" id="workbench" aria-labelledby="workbench-title">
+      <aside class="controls" aria-label="推演设置">
+        <div class="controls-head">
+          <div>
+            <p class="eyebrow">输入</p>
+            <h2 id="workbench-title">你的局面</h2>
+          </div>
+          <button type="button" class="btn ghost small" id="reset">恢复默认值</button>
+        </div>
+
+        <p class="quickstart-title">使用顺序 <span>约 30 秒</span></p>
+        <ol class="quickstart" aria-label="操作顺序">
+          <li><b>01</b><span>选模式，填起始资金与等级</span></li>
+          <li><b>02</b><span>确认收入与策略</span></li>
+          <li><b>03</b><span>设预算，按需加经济、远见、悬赏</span></li>
+          <li><b>04</b><span>看右侧图表与账本</span></li>
+        </ol>
+        <p class="form-error" id="form-error" role="alert" hidden></p>
+
+        <form id="controls-form" autocomplete="off" novalidate>
+          <fieldset>
+            <legend><span class="step-no">01</span> 对局与起始资金</legend>
+            <label class="field">
+              <span>模式</span>
+              <select id="mode"></select>
+            </label>
+            <p class="hint" id="mode-note"></p>
+
+            <div class="field-row">
+              <label class="field">
+                <span>起始回合</span>
+                <input id="startRound" type="number" min="1" max="15" step="1" inputmode="numeric">
+              </label>
+              <label class="field">
+                <span>结束回合</span>
+                <input id="endRound" type="number" min="1" max="15" step="1" inputmode="numeric">
+              </label>
+            </div>
+
+            <label class="field">
+              <span>起始资金</span>
+              <input id="startFunds" type="number" min="0" max="99" step="1" inputmode="numeric">
+            </label>
+            <p class="hint">填“进入该回合休整期、收入到账后”看到的资金。n18 实测 R1=4。</p>
+
+            <div class="field-row">
+              <label class="field">
+                <span>调度中心等级</span>
+                <select id="level">
+                  <option value="1">1 级</option>
+                  <option value="2">2 级</option>
+                  <option value="3">3 级</option>
+                  <option value="4">4 级</option>
+                  <option value="5">5 级</option>
+                  <option value="6">6 级（满）</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>已停留回合数</span>
+                <input id="stayedRounds" type="number" min="0" max="30" step="1" inputmode="numeric">
+              </label>
+            </div>
+
+            <label class="field">
+              <span>当前升级价</span>
+              <input id="upgradePrice" type="number" min="0" max="30" step="1" inputmode="numeric">
+            </label>
+            <div class="inline-actions">
+              <button type="button" class="text-btn" id="recalc-price">按规则重算</button>
+              <span class="hint" id="price-note"></span>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend><span class="step-no">02</span> 收入与假设</legend>
+            <label class="field">
+              <span>收入假设</span>
+              <select id="incomeMode">
+                <option value="preset">实测收入表（n18：4→11 封顶）</option>
+                <option value="flat">固定收入</option>
+                <option value="custom">自定义逐回合</option>
+              </select>
+            </label>
+            <p class="hint" id="income-preview"></p>
+            <label class="field" id="flat-wrap" hidden>
+              <span>每回合固定收入</span>
+              <input id="incomeFlat" type="number" min="0" max="99" step="1" inputmode="numeric">
+            </label>
+            <label class="field" id="custom-wrap" hidden>
+              <span>逐回合收入（逗号分隔）</span>
+              <input id="incomeCustom" type="text" placeholder="4,5,6,7,8,9,10,11,11">
+            </label>
+
+            <label class="field">
+              <span>策略修正</span>
+              <select id="strategy">
+                <option value="none">无（默认不结转）</option>
+                <option value="cannott">坎诺特 · 利滚利（待核对）</option>
+                <option value="laoli">老鲤 · R1/R2 暂存至 R3</option>
+              </select>
+            </label>
+            <p class="hint">坎诺特：剩余资金可继承；剩余 ≥5 时每回合额外 +1（上限待核对）。老鲤：R1/R2 结余暂存，R3 释放；R3 的 1 名随机 2 阶 + 1 名随机 4 阶干员不折成资金。</p>
+          </fieldset>
+
+          <fieldset>
+            <legend><span class="step-no">03</span> 路线预算</legend>
+            <div class="field-row">
+              <label class="field">
+                <span>基础购牌预算</span>
+                <input id="baseBuy" type="number" min="0" max="20" step="1" inputmode="numeric">
+              </label>
+              <label class="field">
+                <span>基础刷新次数</span>
+                <input id="baseRefresh" type="number" min="0" max="20" step="1" inputmode="numeric">
+              </label>
+            </div>
+            <p class="hint">购牌预算按资金计；1–6 阶单价 2/3/3/3/4/4 仅作规则参考，当前是汇总预算模型，不进入逐张计算；刷新每次 1 资金。</p>
+
+            <div class="route-block">
+              <div class="route-block-head"><span class="route-dot b">B</span><h3>停留搜牌</h3></div>
+              <div class="field-row three">
+                <label class="field"><span>先停 N 回合</span><input id="stayRounds" type="number" min="0" max="15" step="1" inputmode="numeric"></label>
+                <label class="field"><span>额外刷新/回合</span><input id="extraRefresh" type="number" min="0" max="20" step="1" inputmode="numeric"></label>
+                <label class="field"><span>额外购牌/回合</span><input id="extraBuy" type="number" min="0" max="20" step="1" inputmode="numeric"></label>
+              </div>
+            </div>
+
+            <div class="route-block">
+              <div class="route-block-head"><span class="route-dot c">C</span><h3>指定回合 / 自定义计划</h3></div>
+              <div id="c-standard-fields">
+                <div class="field-row">
+                  <label class="field"><span>目标回合</span><input id="targetRound" type="number" min="1" max="15" step="1" inputmode="numeric"></label>
+                  <label class="field"><span>目标等级</span>
+                    <select id="targetLevel">
+                      <option value="">下一级</option>
+                      <option value="2">2 级</option>
+                      <option value="3">3 级</option>
+                      <option value="4">4 级</option>
+                      <option value="5">5 级</option>
+                      <option value="6">6 级</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="field-row">
+                  <label class="field"><span>额外刷新/回合</span><input id="extraRefreshC" type="number" min="0" max="20" step="1" inputmode="numeric"></label>
+                  <label class="field"><span>额外购牌/回合</span><input id="extraBuyC" type="number" min="0" max="20" step="1" inputmode="numeric"></label>
+                </div>
+                <p class="hint">例：R5 到 L4 可记为“速本 54”，R7 到 L4 可记为“正常 74”；这只是输入命名，不是本工具推荐。</p>
+              </div>
+
+              <label class="switch">
+                <input id="customPlanEnabled" type="checkbox">
+                <span>使用逐回合自定义计划</span>
+              </label>
+              <div id="custom-plan-wrap" hidden>
+                <div class="plan-actions">
+                  <button type="button" class="text-btn" data-plan-preset="54">速本 54 结构</button>
+                  <button type="button" class="text-btn" data-plan-preset="74">正常 74 结构</button>
+                  <button type="button" class="text-btn" id="planClear">清空计划</button>
+                </div>
+                <div class="plan-scroll">
+                  <table class="plan-table" id="custom-plan"></table>
+                </div>
+                <p class="hint">目标等级留空 = 本回合不升本；刷新/购牌留空 = 用基础预算。结构模板只填升级节点：54 = R3→L2、R5→L4；74 = R4→L2、R5→L3、R7→L4；视频里的 1 块钱刷新、2 块钱买 3 个，需要你在对应回合填刷新/购牌。购牌预算只记花掉多少资金，不记录买到几张或具体牌；这里的 L2/L4 是调度中心等级，不是干员三连星，视频里的“碰3”不建模。视频的分支取决于对子、队友战力和 ban 卡；本工具只复刻你选定的分支，不自动判断。</p>
+              </div>
+
+              <p class="hint">比较“同一个目标、不同假设”：固定 C 的目标，只改收入、预算或条件，观察 C 的曲线和缺口。</p>
+            </div>
+
+          </fieldset>
+
+          <fieldset>
+            <legend><span class="step-no">04</span> 经济效果（可选）</legend>
+            <p class="hint">按已确认的触发次数填写；随机类用期望值并标“期望”。可添加多条。</p>
+            <div class="econ-add">
+              <select id="econPreset" aria-label="经济效果预设">
+                <optgroup label="经济装备 / 策略">
+                  <option value="coin1">盟约之币 +1（一次性）</option>
+                  <option value="coin2">盟约之币·进阶 +2（一次性）</option>
+                  <option value="eye2">见钱眼开玩偶 +2（下回合）</option>
+                  <option value="eye4">见钱眼开玩偶·进阶 +4（下回合）</option>
+                  <option value="thrift1">精打细算玩偶 +1/回合</option>
+                  <option value="thrift2">精打细算玩偶·进阶 +2/回合</option>
+                  <option value="pig35">驮兽储蓄罐 期望 +3.5（一次性）</option>
+                  <option value="pig7">驮兽储蓄罐·进阶 期望 +7（一次性）</option>
+                  <option value="luck35">幸运硬币 期望 +3.5（一次性）</option>
+                  <option value="duck1">鸭爵 +1（击倒，需确认）</option>
+                </optgroup>
+                <optgroup label="干员 / 盟约特性">
+                  <option value="hedge1">褐果（售出 +1，下回合额外 +1）</option>
+                  <option value="hedge2">褐果·进阶（售出 +1，下回合额外 +2）</option>
+                  <option value="podenco1">波登可（售出 +1，下回合额外 +1）</option>
+                  <option value="podenco2">波登可·进阶（售出 +1，下回合额外 +2）</option>
+                  <option value="justin">小贾斯汀（期望 3.5，需确认）</option>
+                  <option value="faith">信仰搅拌机（R4，需确认）</option>
+                  <option value="laoli1">老鲤整备 +1（需确认）</option>
+                  <option value="laoli2">老鲤整备 +2（需确认）</option>
+                  <option value="wendy1">温蒂出售 3（一次性）</option>
+                  <option value="wendy2">温蒂·进阶出售 6（一次性）</option>
+                  <option value="ecko1">异客 / 诗怀雅（盟约之币，需确认）</option>
+                  <option value="ecko2">异客 / 诗怀雅·进阶（需确认）</option>
+                  <option value="zhijian">至简（3 阶，购买价 1；省 2/个，估算）</option>
+                  <option value="zhenli">真理（2 阶，购买价 1；省 1/个，估算）</option>
+                  <option value="aosta1">奥斯塔（免费刷新 1 次，需确认）</option>
+                  <option value="aosta2">奥斯塔（免费刷新 2 次，需确认）</option>
+                  <option value="aosta3">奥斯塔（免费刷新 3 次，需确认）</option>
+                  <option value="miracle">奇迹（免费刷新，需确认）</option>
+                  <option value="cast1">铸铁出售 2（一次性）</option>
+                  <option value="cast2">铸铁·进阶出售 4（一次性）</option>
+                  <option value="saleManual">手动出售收入（一次性）</option>
+                </optgroup>
+                <optgroup label="通用 / 自定义">
+                  <option value="updiscount">升级折扣 -3/每次</option>
+                  <option value="buyDiscount">购牌折扣 -1/回合（估算）</option>
+                  <option value="freeRefresh">免费刷新 +1/回合（明确持续）</option>
+                  <option value="conditional1">条件资金 +1（需确认）</option>
+                  <option value="custom">自定义 +0</option>
+                </optgroup>
+              </select>
+              <button type="button" class="btn ghost small" id="econAdd">添加</button>
+            </div>
+            <div id="econ-list" class="econ-list"></div>
+            <p class="hint">干员名右侧的数字是阶数，不是购买价；招募价见下方规则卡。条件类（出售/击倒/触发）默认未触发，勾选“已触发”后才计入；出售、奥斯塔、奇迹只按一次事件记，不按每回合重复。奇迹概率不自动建模，按实际触发次数手动记录。</p>
+          </fieldset>
+
+          <fieldset>
+            <legend><span class="step-no">05</span> 远见盟约（可选）</legend>
+            <label class="switch">
+              <input id="visionEnabled" type="checkbox">
+              <span>计入远见</span>
+            </label>
+            <div id="vision-fields" hidden>
+              <div class="field-row">
+                <label class="field"><span>起始层数</span><input id="visionStartLayers" type="number" min="0" max="999" step="1" value="0" inputmode="numeric"></label>
+                <label class="field"><span>每回合增加</span><input id="visionPerRound" type="number" min="0" max="100" step="1" value="0" inputmode="numeric"></label>
+              </div>
+              <label class="switch">
+                <input id="visionApplyDiscount" type="checkbox">
+                <span>计算 80 / 150 层购买折扣（仅远见干员）</span>
+              </label>
+              <label class="field"><span>购牌预算中远见干员占比（%）</span><input id="visionBuyShare" type="number" min="0" max="100" step="5" value="100" inputmode="numeric"></label>
+              <p class="hint">每叠加 10 层获得一次 2 资金；<strong>进入下一休整期时发放</strong>（如 R1 战斗叠到 10 层，R2 开始前到账）。80 层远见干员购买价 -1，150 层再 -1；只影响后续购买，折扣按远见购牌占比估算。</p>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend><span class="step-no">06</span> 悬赏（可选）</legend>
+            <p class="hint">每个事件分别选目标、金额、持续场数；每场勾选“兑现”才计收入，未勾选记 0。到账：每场战斗结束后的下一休整期。</p>
+            <div id="bounty-list" class="bounty-list"></div>
+            <datalist id="bounty-targets"><option value="W"></option><option value="“墓碑”"></option><option value="“复仇者”"></option><option value="“巨大的丑东西”"></option><option value="“庞贝”"></option><option value="“自在”"></option><option value="“萨科塔之眼”"></option><option value="“遗弃者”"></option><option value="“邪魔的利刃”"></option><option value="“鼠王”"></option><option value="元核孽生者"></option><option value="凋零骑士"></option><option value="喷气人"></option><option value="圆仔"></option><option value="大鲍勃"></option><option value="山海众头目"></option><option value="幽灵组长"></option><option value="弑君者"></option></datalist>
+          </fieldset>
+
+          <fieldset class="advanced">
+            <legend><span class="step-no">07</span> 高级选项（可选）</legend>
+            <div class="advanced-group">
+              <h4>连续升与回退</h4>
+              <label class="switch">
+              <input id="chainUpgrade" type="checkbox">
+              <span>允许同一休整期连续升本（默认关闭）</span>
+            </label>
+            <p class="hint">游戏允许连续升；默认关闭，避免把连续升本当默认。开启后按剩余资金连续升，每次价格重置。</p>
+              <label class="field">
+              <span>计划付不起时</span>
+              <select id="shortfallPolicy">
+                <option value="deferUpgrade">顺延升本</option>
+                <option value="cutBuy">优先升本，砍购牌</option>
+                <option value="stop">停止推演</option>
+              </select>
+            </label>
+            </div>
+            <div class="advanced-group">
+              <h4>定期存折</h4>
+            <label class="switch">
+              <input id="depositEnabled" type="checkbox">
+              <span>计入定期存折</span>
+            </label>
+            <div id="deposit-fields" class="deposit-fields" hidden>
+              <label class="field">
+                <span>装备方式</span>
+                <select id="depositMode">
+                  <option value="hold">持有 N 回合后装备</option>
+                  <option value="immediate">立即装备销毁</option>
+                  <option value="none">仅持有，不装备</option>
+                </select>
+              </label>
+              <div class="field-row">
+                <label class="field"><span>买入回合</span><input id="depositBuyRound" type="number" min="1" max="15" step="1" inputmode="numeric"></label>
+                <label class="field"><span>买入成本</span><input id="depositCost" type="number" min="0" max="99" step="0.5" inputmode="decimal"></label>
+              </div>
+              <div class="field-row">
+                <label class="field"><span>初始价值</span><input id="depositBaseValue" type="number" min="0" max="99" step="0.5" inputmode="decimal"></label>
+                <label class="field"><span>每回合增值</span><input id="depositValuePerRound" type="number" min="0" max="99" step="0.5" inputmode="decimal"></label>
+              </div>
+              <label class="field" id="deposit-cashout-wrap"><span>装备回合</span><input id="depositCashOutRound" type="number" min="1" max="15" step="1" inputmode="numeric"></label>
+              <p class="hint">购入消耗 2。立即装备：本体销毁，获得 1；不装备、停留一回合再装备：获得 2；每多持有一回合再 +1（1 + 持有回合数）。占装备栏，可与其他普通装备共存。</p>
+            </div>
+            </div>
+          </fieldset>
+
+          <div class="control-actions">
+            <button type="button" class="btn ghost small" id="share">复制分享链接</button>
+          </div>
+        </form>
+      </aside>
+
+      <div class="results" id="results">
+        <div class="results-head">
+          <div>
+            <p class="eyebrow">推演结果</p>
+            <h2 id="result-title">独立 · 5–20 · R1–R15</h2>
+            <p class="result-updated" id="result-updated" role="status" aria-live="polite">等待输入…</p>
+          </div>
+          <p class="result-meta" id="result-meta"></p>
+        </div>
+        <p class="result-disclaimer">结果是给定收入、升级价和预算假设下的情景比较，不判断哪条路线更好，也不代表随机对局的最优解。</p>
+
+        <div class="status-banner" id="status-banner"></div>
+
+        <div class="reading-guide" role="note" aria-label="怎么看结果">
+          <span><b>图</b> 蓝柱 = 可用资金；虚线 = 计划；金柱 = 实际；红点 = 缺口；▲ = 升本。</span>
+          <span><b>风险</b> 看“最紧回合”和“首个缺口”，判断目标是否贴边。</span>
+          <span><b>切换</b> 卡片/标签只切换查看对象，不代表推荐。</span>
+          <span><b>表</b> 先看路线对比，再点账本行展开收入、支出和条件到账。</span>
+        </div>
+
+        <div class="route-tabs" id="route-tabs" role="group" aria-label="选择要展开的情景（不是推荐）"></div>
+        <div class="risk-summary" id="risk-summary" aria-label="当前路线风险摘要"></div>
+
+        <section class="panel chart-panel" aria-labelledby="chart-title">
+          <div class="panel-head">
+            <div>
+              <h3 id="chart-title">资金时间线</h3>
+              <p class="panel-sub" id="chart-sub">可用资金、计划支出、实际支出；单位：资金</p>
+            </div>
+            <div class="legend" role="group" aria-label="图例">
+              <span><i class="swatch avail"></i>可用资金</span>
+              <span><i class="swatch plan"></i>计划支出</span>
+              <span><i class="swatch actual"></i>实际支出</span>
+              <span><i class="swatch gap"></i>缺口</span>
+              <span><i class="swatch up"></i>升本</span>
+              <span class="legend-unit">单位：资金</span>
+            </div>
+          </div>
+          <div class="chart-scroll">
+            <div id="chart" class="chart"></div>
+          </div>
+          <p class="hint chart-scroll-hint">窄屏可左右滑动查看完整回合；蓝色是可用，金色是实际支出。</p>
+          <div class="level-strip-wrap">
+            <div class="level-strip-head"><span>等级轨迹</span><span class="hint">↑ = 本回合升本</span></div>
+            <div class="level-strip-scroll"><div class="level-strip" id="level-strip"></div></div>
+          </div>
+          <p class="table-footnote">红色缺口 = 计划支出超过可用资金；默认结余清零，不结转。悬赏只在勾选兑现时计入；随机商店未计入。</p>
+        </section>
+
+        <section class="panel comparison-panel" aria-labelledby="compare-title">
+          <div class="panel-head">
+            <div>
+              <h3 id="compare-title">三种情景对比</h3>
+              <p class="panel-sub">L2–L6 是首次到达该等级的回合；右侧是资金汇总。同一套收入、等级、基础预算，只比较升本和停留/刷新差异。窄屏可左右滑动表格。</p>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="compare-table" id="comparison-table"></table>
+          </div>
+        </section>
+
+        <section class="panel ledger-panel" aria-labelledby="ledger-title">
+          <div class="panel-head">
+            <div>
+              <h3 id="ledger-title">逐回合账本</h3>
+              <p class="panel-sub">点击任意行，展开“这笔钱怎么算出来的”。单位：资金。</p>
+            </div>
+            <span class="route-chip" id="ledger-route-chip">A · 尽快升本</span>
+          </div>
+          <div class="table-scroll">
+            <table class="ledger-table" id="ledger"></table>
+          </div>
+          <p class="table-footnote" id="ledger-footnote"></p>
+        </section>
+      </div>
+    </section>
+
+    <section class="wrap rules" id="rules" aria-labelledby="rules-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">规则与假设</p>
+          <h2 id="rules-title">哪些是确认的，哪些还在核对</h2>
+        </div>
+        <p class="section-note">页面上每个数字都能追溯；不确定的地方不假装确定。</p>
+      </div>
+      <p class="rule-legend"><span><b class="status confirmed">已确认</b> 官方公告或用户游戏内实测</span><span><b class="status pending">待核对</b> 社区资料 / 暂定假设</span><span>不把未核实内容写成官方确认。</span></p>
+
+      <div class="rules-grid">
+        <article class="rule-card">
+          <h3><span class="status confirmed">已确认</span> 升级价与回合数</h3>
+          <table class="rule-table">
+            <thead><tr><th>模式</th><th>回合</th><th>升级价</th></tr></thead>
+            <tbody>
+              <tr><td>同盟 · 标准</td><td>14</td><td>5 / 8 / 10 / 11 / 11</td></tr>
+              <tr><td>同盟 · 险境 / 绝境 / 终极</td><td>15</td><td>5 / 8 / 11 / 12 / 13</td></tr>
+              <tr><td>极速</td><td>9</td><td>1 / 1 / 5 / 8 / 10</td></tr>
+              <tr><td>独立 · 等级 1–4</td><td>14</td><td>暂按标准，待核对</td></tr>
+              <tr><td>独立 · 等级 5–20（n18）</td><td>15</td><td>暂按险境，待核对</td></tr>
+            </tbody>
+          </table>
+          <p>升级后价格重置为下一级基础价；每回合 -1，最低 0。升级价与回合数来自 2026-12-02 版本截图与 BWIKI。</p>
+          <p><strong>招募价：</strong>1 阶 2 / 2–4 阶 3 / 5–6 阶 4（封顶）；刷新 1，出售 1。当前页面仍是<strong>汇总购牌预算模型</strong>，招募价只作规则参考，不逐张计算。</p>
+          <p class="warn">褐果等“售出后下回合 +1”属于干员特性。12-02 公告调整过褐果特质，S.W.E.E.P. 12-01 旧页未同步；页面按你当前实测提供预设。</p>
+        </article>
+
+        <article class="rule-card">
+          <h3><span class="status confirmed">已确认</span> 每回合收入</h3>
+          <p><strong>n18 独立模拟实测：R1=4 起每回合 +1，R8=11，之后 11 封顶。</strong></p>
+          <p>默认使用这张表；其他模式若数字不同，可切换“固定收入”或“自定义逐回合”直接改。</p>
+          <p class="warn">这是 n18 独立模拟的实测；标准/同盟是否完全一致，仍建议用一局样本复核。</p>
+        </article>
+
+        <article class="rule-card">
+          <h3><span class="status confirmed">已确认</span> 资金规则</h3>
+          <ul>
+            <li>休整期结束时，未用完的资金清零；默认不能留到下一回合。</li>
+            <li>刷新一次 1 资金；冻结免费。</li>
+            <li>升级费每回合 -1，最低 0；升级后重置。</li>
+            <li>同一休整期可连续升多级，每次价格重置；工具默认每回合 1 级，可勾选连续升。</li>
+            <li>调度中心最高 6 级。</li>
+          </ul>
+          <p class="warn">例外：坎诺特「利滚利」可结转，并在剩余 ≥5 时每回合 +1；老鲤 R1/R2 结余暂存至 R3，R3 的 1 名随机 2 阶 + 1 名随机 4 阶干员不折成资金。</p>
+        </article>
+
+        <article class="rule-card">
+          <h3><span class="status">可选</span> 悬赏与经济装备</h3>
+          <p>悬赏在 <strong>R3、R9 开始前</strong>各选一次，是两个独立事件。每个事件可填目标、每场金额、持续场数；<strong>只有勾选“兑现”的场次才计收入，未勾选记 0</strong>。奖励归击倒者，页面只记你实际获得的场次；每场战斗结束后的下一休整期到账（R3→R4，R9→R10）。</p>
+          <p>经济效果支持：一次性资金、每回合资金、随机资金（期望）、条件资金、一次性出售、一次性免费刷新、升级折扣、购牌折扣（估算）、每回合免费刷新。条件类默认未触发；折扣/免费刷新按对应字段扣减，不当作固定收入。</p>
+          <p>远见：每叠加 10 层 +2 资金，<strong>进入下一休整期时发放</strong>（如 R1 战斗叠到 10 层，R2 开始前到账）；80/150 层只对【远见】干员购买价 -1/-2。折扣按“远见购牌占预算比例”估算，只影响后续购买。</p>
+          <p>定期存折：买 2；立即装备销毁得 1；停 N 回合再装备得 1+N。随机商店、阵容强度、胜率仍不在模型内。</p>
+        </article>
+      </div>
+
+      <div class="sources">
+        <h3>来源</h3>
+        <ul id="source-list"></ul>
+        <p class="source-note">社区 Wiki 不是官方公告原文；官方公告未列出自然收入、通用升级价或刷新费的调整，不等于这些数值绝对没有变化。作品版本固定为 <strong>2026-12-02</strong>，核对日期另列。</p>
+      </div>
+    </section>
+
+    <section class="wrap about" id="about" aria-labelledby="about-title">
+      <div class="about-grid">
+        <div>
+          <p class="eyebrow">制作说明</p>
+          <h2 id="about-title">这不是“最优解计算器”</h2>
+          <p>
+            它是一张把假设摊开的账本：你可以看到每条路线在第几回合缺钱、为什么缺、距离目标还有多远，以及如果顺延升本会发生什么。
+            它不替玩家决定买哪张牌，不评价阵容强弱，也不预测战斗结果。
+            现有配装器和攻略回答“带什么”；这里只补一个时间维度——“这样安排，连续几回合的资金后果是什么”。
+          </p>
+          <p>
+            项目为课程作业作品，非官方工具。规则来源、版本和待核对项都写在页面上；发现差异时，优先以游戏内当前版本为准。
+          </p>
+          <p class="about-links"><a href="README.md">README</a> · <a href="docs/01-游戏内规则核对表.md">规则核对表</a> · <a href="docs/03-AI-交互记录.md">AI 记录</a> · <a href="docs/04-视频脚本与分镜.md">视频脚本</a></p>
+        </div>
+        <div class="about-facts">
+          <div><span>版本</span><strong>2026-12-02</strong></div>
+          <div><span>规则核对</span><strong>2026-12-05</strong></div>
+          <div><span>默认模式</span><strong>独立 · 5–20</strong></div>
+          <div><span>悬赏</span><strong>可选（R3/R9）</strong></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>非官方同人工具，与鹰角网络 / Yostar 无关。游戏名称、数据与素材版权归原权利人所有。</p>
+      <p>仅用于课程学习与个人研究；不提供任何担保。结果只代表给定假设下的路线比较。</p>
+      <p>原创代码采用 <a href="LICENSE">MIT License</a>；游戏名称与数据版权归原权利人所有。</p>
+    </div>
+  </footer>
+
+  <dialog class="app-dialog" id="reset-dialog" aria-labelledby="reset-dialog-title" aria-describedby="reset-dialog-desc">
+    <form method="dialog">
+      <h3 id="reset-dialog-title">恢复默认值？</h3>
+      <p id="reset-dialog-desc">这会清除当前所有输入、经济效果和悬赏设置，并恢复到默认场景。操作不能撤销。</p>
+      <div class="dialog-actions">
+        <button class="btn ghost" value="cancel">取消</button>
+        <button class="btn danger" value="confirm">恢复默认值</button>
+      </div>
+    </form>
+  </dialog>
+
+  <a class="mobile-result-jump" href="#results">看结果 ↓</a>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="wrap noscript">这个页面需要 JavaScript 才能计算；请启用后再试。</p></noscript>
+
+  <script>
+/* 卫戍协议经济路线推演器 · 规则数据
+ * 版本：2026-12-02 客户端版本
+ * 说明：
+ * - 升级价/回合数：已按 2026-12-02 版本截图确认。
+ * - 每回合收入：2026-12-03 用户 n18 独立模拟实测：R1=4 起每回合 +1，11 封顶。
+ * - 悬赏：R3/R9 两个独立事件；每场勾选兑现，战斗后下一休整期到账。
+ * - 招募价：1阶2 / 2-4阶3 / 5-6阶4；刷新1，出售1（2026-12-04 用户）。
+ * - 定期存折：买2，立即装备得1，每多持有1回合再+1；远见每10层+2。
+
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.Rules = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  var VERSION = "2026-12-02";
+  var VERSION_LABEL = "卫戍协议·规程·序列 I / 2026-12-02 版本";
+
+  var MODES = {
+    "ally-standard": {
+      key: "ally-standard",
+      group: "同盟",
+      label: "标准模拟",
+      short: "同盟 · 标准",
+      code: "AC-MP-1",
+      rounds: 14,
+      upgrades: [5, 8, 10, 11, 11],
+      slots: [3, 4, 4, 4, 4, 5],
+      upgradeStatus: "confirmed",
+      note: "截图已确认：14 回合，升级价 5/8/10/11/11，栏位 3/4/4/4/4/5。"
+    },
+    "ally-danger": {
+      key: "ally-danger",
+      group: "同盟",
+      label: "险境模拟",
+      short: "同盟 · 险境",
+      code: "AC-MP-2",
+      rounds: 15,
+      upgrades: [5, 8, 11, 12, 13],
+      slots: [3, 4, 4, 5, 5, 5],
+      upgradeStatus: "confirmed",
+      note: "截图已确认：15 回合，升级价 5/8/11/12/13，栏位 3/4/4/5/5/5。"
+    },
+    "ally-hard": {
+      key: "ally-hard",
+      group: "同盟",
+      label: "绝境模拟",
+      short: "同盟 · 绝境",
+      code: "AC-MP-3",
+      rounds: 15,
+      upgrades: [5, 8, 11, 12, 13],
+      slots: [3, 4, 4, 5, 5, 5],
+      upgradeStatus: "confirmed",
+      note: "截图已确认：15 回合；与险境/终极共用升级价表。"
+    },
+    "ally-ultimate": {
+      key: "ally-ultimate",
+      group: "同盟",
+      label: "终极模拟",
+      short: "同盟 · 终极",
+      code: "AC-MP-4",
+      rounds: 15,
+      upgrades: [5, 8, 11, 12, 13],
+      slots: [3, 4, 4, 5, 5, 5],
+      upgradeStatus: "confirmed",
+      note: "截图已确认：15 回合；与险境/绝境共用升级价表。"
+    },
+    "ind-1-4": {
+      key: "ind-1-4",
+      group: "独立",
+      label: "规程等级 1–4",
+      short: "独立 · 等级 1–4",
+      code: "AC-SP-1~4",
+      rounds: 14,
+      upgrades: [5, 8, 10, 11, 11],
+      slots: [3, 4, 4, 4, 4, 5],
+      upgradeStatus: "assumed",
+      note: "回合数已确认（14）；按标准表匹配，低难视为一致（用户口径）。"
+    },
+    "ind-5-20": {
+      key: "ind-5-20",
+      group: "独立",
+      label: "规程等级 5–20（n18）",
+      short: "独立 · 5–20",
+      code: "AC-SP-5~20",
+      rounds: 15,
+      upgrades: [5, 8, 11, 12, 13],
+      slots: [3, 4, 4, 5, 5, 5],
+      upgradeStatus: "assumed",
+      note: "n18 实测；5–20 共用 15 回合。按险境/高难表匹配，低难视为一致（用户口径）。高难优先。"
+    },
+    "speed": {
+      key: "speed",
+      group: "极速",
+      label: "极速模拟",
+      short: "极速",
+      code: "AC-TB-1",
+      rounds: 9,
+      upgrades: [1, 1, 5, 8, 10],
+      slots: [3, 4, 4, 4, 4, 5],
+      upgradeStatus: "confirmed",
+      note: "截图已确认：9 回合，升级价 1/1/5/8/10。"
+    }
+  };
+
+  // 2026-12-03 用户 n18 独立模拟实测：R1=4 起每回合 +1，11 封顶。
+  var INCOME_CANDIDATE = [4, 5, 6, 7, 8, 9, 10, 11, 11, 11, 11, 11, 11, 11, 11];
+  var INCOME_CAP = 11;
+  // 2026-12-04 用户确认：1阶2，2-4阶3，5-6阶4（封顶）。
+  var RECRUIT_PRICES = { 1: 2, 2: 3, 3: 3, 4: 3, 5: 4, 6: 4 };
+
+  var SOURCES = [
+    {
+      label: "作者实测：n18 独立模拟（2026-12-03）",
+      url: "",
+      note: "R1=4 起每回合 +1，R8=11 封顶；非特殊策略剩余资金不保留；悬赏 R3/R9。"
+    },
+    {
+      label: "官方：12月02日版本更新停机维护公告",
+      url: "https://ak.hypergryph.com/news/6239",
+      note: "公告发布 2026-11-30，维护/版本 2026-12-02；列出「定期存折」调整，未列出自然收入/升级价/刷新费调整。"
+    },
+    {
+      label: "BWIKI：卫戍协议·规程·序列I",
+      url: "https://wiki.biligame.com/arknights/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%C2%B7%E8%A7%84%E7%A8%8B%C2%B7%E5%BA%8F%E5%88%97I",
+      note: "社区维护；升级价表、回合数、资金规则的主要来源。"
+    },
+    {
+      label: "PRTS：卫戍协议/帮助",
+      url: "https://prts.wiki/w/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE/%E5%B8%AE%E5%8A%A9",
+      note: "社区维护；休整期结束剩余资金清零、升级费递减等规则。"
+    },
+    {
+      label: "BWIKI：本序列 S.W.E.E.P. 报告",
+      url: "https://wiki.biligame.com/arknights/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%C2%B7%E8%A7%84%E7%A8%8B%C2%B7%E5%BA%8F%E5%88%97I/S.W.E.E.P.%E6%8A%A5%E5%91%8A",
+      note: "社区维护；悬赏候选与奖励额；页面更新 2026-12-01，早于 12-02 维护，需游戏内复核。"
+    },
+    {
+      label: "Bilibili：如何科学上本（速本54 / 正常74）",
+      url: "https://www.bilibili.com/video/BV1GhsV6dEb3",
+      note: "攻略视频；仅用于理解“速本54 / 正常74”的常见说法，不作为规则确认或路线推荐。"
+    }
+  ];
+
+  return {
+    VERSION: VERSION,
+    VERSION_LABEL: VERSION_LABEL,
+    MODES: MODES,
+    MODE_KEYS: Object.keys(MODES),
+    INCOME_CANDIDATE: INCOME_CANDIDATE,
+    INCOME_CAP: INCOME_CAP,
+    RECRUIT_PRICES: RECRUIT_PRICES,
+    SOURCES: SOURCES,
+    DEFAULTS: {
+      modeKey: "ind-5-20",
+      startRound: 1,
+      endRound: 15,
+      startFunds: 4,
+      level: 1,
+      stayedRounds: 0,
+      incomeMode: "preset",
+      incomeFlat: 6,
+      strategy: "none",
+      baseBuy: 0,
+      baseRefresh: 0,
+      shortfallPolicy: "deferUpgrade",
+      chainUpgrade: false,
+      econEffects: [],
+      vision: { enabled: false, startLayers: 0, perRound: 0, applyDiscount: false, buyShare: 100, creditDelay: 1 },
+      bounties: {
+        r3: { enabled: false, target: "", reward: 0, duration: 1, creditDelay: 1, outcomes: [false] },
+        r9: { enabled: false, target: "", reward: 0, duration: 1, creditDelay: 1, outcomes: [false] }
+      },
+      routeB: { stayRounds: 2, extraRefresh: 2, extraBuy: 3 },
+      routeC: { targetRound: 4, extraRefresh: 1, extraBuy: 1 },
+      deposit: { enabled: false, mode: "hold", buyRound: 1, cost: 2, baseValue: 1, valuePerRound: 1, cashOutRound: 15 }
+    }
+  };
+});
+
+</script>
+  <script>
+/* 卫戍协议经济路线推演器 · 计算核心 v0.3
+ * 纯函数，无 DOM；可在浏览器和 Node 中运行。
+ *
+ * 关键口径（2026-12-04）：
+ * - 收入：R1=4 起每回合 +1，R8=11 封顶（n18 实测）。
+ * - 悬赏：R3、R9 两个独立事件；每场按“是否兑现”勾选，未兑现记 0；
+ *   奖励在战斗结束后的下一休整期到账，不按持续回合固定发钱。
+ * - 经济效果区分：一次性资金 / 每回合资金 / 随机资金（期望）/ 条件资金 /
+ *   一次性出售 / 一次性免费刷新 / 升级折扣 / 购牌折扣（估算）/ 每回合免费刷新。
+ * - 远见：每 10 层 +2；进入下一休整期时发放；80/150 层购买折扣按远见购牌占比估算。
+ * - 定期存折：买 2；立即装备销毁得 1；持有 N 回合再装备得 1+N。
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.Calc = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  function clamp(n, min, max) {
+    n = Number(n);
+    if (!Number.isFinite(n)) n = min;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  function toInt(n, fallback) {
+    n = Number(n);
+    return Number.isFinite(n) ? Math.trunc(n) : fallback;
+  }
+
+  function toNum(n, fallback) {
+    n = Number(n);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  var ECON_TYPES = {
+    fundsOnce: true,
+    fundsPerRound: true,
+    randomFunds: true,
+    conditionalFunds: true,
+    saleOnce: true,
+    freeRefreshOnce: true,
+    upgradeDiscount: true,
+    buyDiscount: true,
+    freeRefresh: true
+  };
+
+  var BOUNTY_ROUNDS = [3, 9];
+
+  function basePrice(mode, level, custom) {
+    if (level >= 6) return 0;
+    if (Array.isArray(custom) && Number.isFinite(custom[level - 1])) {
+      return Math.max(0, Math.trunc(custom[level - 1]));
+    }
+    return Math.max(0, Math.trunc(mode.upgrades[level - 1] || 0));
+  }
+
+  function buildIncome(config, mode) {
+    var cap = Math.max(1, toInt(config.incomeCap, 11));
+    var arr = [];
+    var preset = Array.isArray(config.incomePreset) && config.incomePreset.length
+      ? config.incomePreset
+      : [4, 5, 6, 7, 8, 9, 10, 11, 11];
+    var custom = Array.isArray(config.incomeCustom) ? config.incomeCustom : [];
+    var flat = Math.max(0, toInt(config.incomeFlat, 6));
+    for (var r = 1; r <= mode.rounds; r++) {
+      var v;
+      if (config.incomeMode === "flat") v = flat;
+      else if (config.incomeMode === "custom") {
+        v = Number.isFinite(custom[r - 1]) ? custom[r - 1] : (custom.length ? custom[custom.length - 1] : 0);
+      } else {
+        v = Number.isFinite(preset[r - 1]) ? preset[r - 1] : preset[preset.length - 1];
+      }
+      arr[r] = Math.max(0, Math.min(cap, Math.trunc(v)));
+    }
+    return arr;
+  }
+
+  function normalizeEconEffect(e, i, config, mode) {
+    if (!e || typeof e !== "object") return null;
+    var rawType = e.type;
+    if (rawType === "sellRefund") rawType = "saleOnce";
+    var type = ECON_TYPES[rawType] ? rawType : (e.mode === "perRound" ? "fundsPerRound" : "fundsOnce");
+    var amount = toNum(e.amount, 0);
+    var extraAmount = toNum(e.extraAmount, 0);
+    if (!(amount > 0) && !(type === "saleOnce" && extraAmount > 0)) return null;
+    var round = clamp(e.round, 1, mode.rounds);
+    var needsRange = ["fundsPerRound", "upgradeDiscount", "buyDiscount", "freeRefresh"].indexOf(type) >= 0;
+    var endRound = needsRange ? clamp(e.endRound || mode.rounds, round, mode.rounds) : round;
+    if (type === "freeRefresh" || type === "freeRefreshOnce") amount = Math.max(0, Math.floor(amount));
+    return {
+      id: String(e.id || ("e" + i)),
+      label: String(e.label || "经济效果"),
+      type: type,
+      amount: amount,
+      extraAmount: type === "saleOnce" ? Math.max(0, extraAmount) : 0,
+      round: round,
+      endRound: endRound,
+      realized: !!e.realized,
+      estimate: type === "buyDiscount" || !!e.estimate,
+      source: e.source === "bounty" ? "bounty" : "econ"
+    };
+  }
+
+  function normalizeBounty(b, selectRound, config, mode) {
+    b = b || {};
+    var duration = b.duration === 2 ? 2 : (b.duration === 99 ? 99 : 1);
+    var count = duration === 99 ? (mode.rounds - selectRound + 1) : duration;
+    count = Math.max(1, count);
+    var outcomes = [];
+    for (var i = 0; i < count; i++) {
+      outcomes.push(!!(b.outcomes && b.outcomes[i]));
+    }
+    return {
+      enabled: !!b.enabled,
+      target: String(b.target || ""),
+      reward: Math.max(0, toNum(b.reward, 0)),
+      duration: duration,
+      creditDelay: 1,
+      outcomes: outcomes,
+      selectRound: selectRound
+    };
+  }
+
+  function normalizePlan(plan, startRound, endRound) {
+    var out = {};
+    function put(item) {
+      if (!item || item.round == null) return;
+      var r = clamp(item.round, startRound, endRound);
+      var level = item.level == null || item.level === "" ? null : clamp(item.level, 1, 6);
+      var refresh = item.refresh == null || item.refresh === "" ? null : Math.max(0, toInt(item.refresh, 0));
+      var buy = item.buy == null || item.buy === "" ? null : Math.max(0, toInt(item.buy, 0));
+      out[String(r)] = { level: level, refresh: refresh, buy: buy };
+    }
+    if (Array.isArray(plan)) plan.forEach(put);
+    else if (plan && typeof plan === "object") {
+      Object.keys(plan).forEach(function (key) {
+        var item = plan[key] || {};
+        put({ round: Number(key), level: item.level, refresh: item.refresh, buy: item.buy });
+      });
+    }
+    return out;
+  }
+
+  function normalizeConfig(config, mode) {
+    var c = Object.assign({}, config);
+    c.startRound = clamp(c.startRound, 1, mode.rounds);
+    c.endRound = clamp(c.endRound, c.startRound, mode.rounds);
+    c.level = clamp(c.level, 1, 6);
+    c.stayedRounds = clamp(c.stayedRounds, 0, 30);
+    c.baseBuy = Math.max(0, toInt(c.baseBuy, 0));
+    c.baseRefresh = Math.max(0, toInt(c.baseRefresh, 0));
+    c.incomeCap = Math.max(1, toInt(c.incomeCap, 11));
+    c.startFunds = Math.max(0, toInt(c.startFunds, 0));
+    c.routeB = Object.assign({ stayRounds: 2, extraRefresh: 2, extraBuy: 3 }, c.routeB || {});
+    c.routeC = Object.assign({ targetRound: 4, targetLevel: null, customPlan: false, plan: {}, extraRefresh: 1, extraBuy: 1 }, c.routeC || {});
+    c.routeB.stayRounds = clamp(c.routeB.stayRounds, 0, mode.rounds);
+    c.routeB.extraRefresh = Math.max(0, toInt(c.routeB.extraRefresh, 0));
+    c.routeB.extraBuy = Math.max(0, toInt(c.routeB.extraBuy, 0));
+    c.routeC.targetRound = clamp(c.routeC.targetRound, c.startRound, mode.rounds);
+    c.routeC.targetLevel = c.routeC.targetLevel == null || c.routeC.targetLevel === ""
+      ? null : clamp(c.routeC.targetLevel, 2, 6);
+    c.routeC.customPlan = !!c.routeC.customPlan;
+    c.routeC.plan = normalizePlan(c.routeC.plan, c.startRound, c.endRound);
+    c.routeC.extraRefresh = Math.max(0, toInt(c.routeC.extraRefresh, 0));
+    c.routeC.extraBuy = Math.max(0, toInt(c.routeC.extraBuy, 0));
+    c.deposit = Object.assign({
+      enabled: false,
+      mode: "hold",
+      buyRound: 1,
+      cost: 2,
+      baseValue: 1,
+      valuePerRound: 1,
+      cashOutRound: mode.rounds
+    }, c.deposit || {});
+    c.deposit.mode = ["hold", "immediate", "none"].indexOf(c.deposit.mode) >= 0 ? c.deposit.mode : "hold";
+    c.deposit.buyRound = clamp(c.deposit.buyRound, c.startRound, mode.rounds);
+    c.deposit.cashOutRound = clamp(c.deposit.cashOutRound, c.deposit.buyRound, mode.rounds);
+    c.deposit.cost = Math.max(0, toNum(c.deposit.cost, 2));
+    c.deposit.baseValue = Math.max(0, toNum(c.deposit.baseValue, 1));
+    c.deposit.valuePerRound = Math.max(0, toNum(c.deposit.valuePerRound, 1));
+    c.shortfallPolicy = c.shortfallPolicy || "deferUpgrade";
+    c.chainUpgrade = !!c.chainUpgrade;
+    c.vision = Object.assign({ enabled: false, startLayers: 0, perRound: 0, applyDiscount: false, buyShare: 100, creditDelay: 1 }, c.vision || {});
+    c.vision.startLayers = clamp(c.vision.startLayers, 0, 999);
+    c.vision.perRound = clamp(c.vision.perRound, 0, 100);
+    c.vision.applyDiscount = !!c.vision.applyDiscount;
+    c.vision.buyShare = clamp(c.vision.buyShare, 0, 100);
+    c.vision.creditDelay = 1;
+    var effects = Array.isArray(c.econEffects) ? c.econEffects : (Array.isArray(c.econEvents) ? c.econEvents : []);
+    c.econEffects = effects.map(function (e, i) { return normalizeEconEffect(e, i, c, mode); }).filter(Boolean);
+    var bounties = c.bounties || {};
+    c.bounties = {
+      r3: normalizeBounty(bounties.r3, 3, c, mode),
+      r9: normalizeBounty(bounties.r9, 9, c, mode)
+    };
+    return c;
+  }
+
+  function makeRoute(config, mode, id) {
+    var route = { id: id, policy: "asap", targetRound: null, targetLevel: null, customPlan: false, extraRefresh: 0, extraBuy: 0 };
+    if (id === "A") {
+      route.name = "尽快升本";
+      route.policy = "asap";
+    } else if (id === "B") {
+      route.name = "停留搜牌";
+      route.policy = "stay";
+      route.targetRound = config.startRound + config.routeB.stayRounds;
+      route.extraRefresh = config.routeB.extraRefresh;
+      route.extraBuy = config.routeB.extraBuy;
+    } else {
+      route.name = config.routeC.customPlan ? "逐回合自定义" : "指定回合升本";
+      route.policy = "target";
+      route.targetRound = config.routeC.targetRound;
+      route.targetLevel = config.routeC.targetLevel;
+      route.customPlan = config.routeC.customPlan;
+      route.extraRefresh = config.routeC.extraRefresh;
+      route.extraBuy = config.routeC.extraBuy;
+    }
+    return route;
+  }
+
+  /** 付不起时的回退；refreshCost/buyCost 是折后要花的资金。 */
+  function fitPlan(available, upgradeCost, refreshCost, buyCost, other, policy, wantUpgrade) {
+    var plan = upgradeCost + refreshCost + buyCost + other;
+    var out = {
+      upgrade: !!wantUpgrade,
+      upgradeCost: upgradeCost,
+      refreshCost: refreshCost,
+      buyCost: buyCost,
+      other: other,
+      fallback: "",
+      stopped: false
+    };
+    if (plan <= available) return out;
+
+    if (policy === "stop") {
+      out.upgrade = false;
+      out.upgradeCost = 0;
+      out.refreshCost = 0;
+      out.buyCost = 0;
+      out.other = 0;
+      out.fallback = "停止推演";
+      out.stopped = true;
+      return out;
+    }
+
+    var over;
+    if (policy === "cutBuy") {
+      over = plan - available;
+      var cutBuy = Math.min(out.buyCost, over);
+      out.buyCost -= cutBuy;
+      over -= cutBuy;
+      if (over > 0) {
+        var cutRef = Math.min(out.refreshCost, over);
+        out.refreshCost -= cutRef;
+        over -= cutRef;
+      }
+      if (over > 0 && out.upgrade) {
+        out.upgrade = false;
+        out.upgradeCost = 0;
+        over = out.refreshCost + out.buyCost + out.other - available;
+        if (over > 0) {
+          var cutBuy2 = Math.min(out.buyCost, over);
+          out.buyCost -= cutBuy2;
+          over -= cutBuy2;
+        }
+        if (over > 0) {
+          var cutRef2 = Math.min(out.refreshCost, over);
+          out.refreshCost -= cutRef2;
+          over -= cutRef2;
+        }
+        if (over > 0) {
+          out.other = 0;
+          over = out.refreshCost + out.buyCost - available;
+          if (over > 0) {
+            out.buyCost = 0;
+            out.refreshCost = 0;
+          }
+        }
+        out.fallback = "砍购牌后仍不够，升本顺延";
+      } else {
+        out.fallback = "砍购牌";
+      }
+      return out;
+    }
+
+    var hadUpgrade = out.upgrade;
+    out.upgrade = false;
+    out.upgradeCost = 0;
+    over = out.refreshCost + out.buyCost + out.other - available;
+    if (over > 0) {
+      var cutB = Math.min(out.buyCost, over);
+      out.buyCost -= cutB;
+      over -= cutB;
+    }
+    if (over > 0) {
+      var cutR = Math.min(out.refreshCost, over);
+      out.refreshCost -= cutR;
+      over -= cutR;
+    }
+    if (over > 0) {
+      out.other = 0;
+      over = out.refreshCost + out.buyCost - available;
+      if (over > 0) {
+        out.buyCost = 0;
+        out.refreshCost = 0;
+      }
+    }
+    out.fallback = hadUpgrade ? "升本顺延" : "削减购牌/刷新";
+    return out;
+  }
+
+  /** 本回合打算升几级、总价多少；discount 为每次升级的抵扣。 */
+  function plannedUpgrade(config, mode, level, price, available, refreshCost, buyCost, other, discount) {
+    if (level >= 6) return { want: false, count: 0, cost: 0 };
+    var maxCount = config.chainUpgrade ? 6 : 1;
+    var costs = [];
+    var lv = level;
+    var p = Math.max(0, price - discount);
+    while (lv < 6 && costs.length < maxCount) {
+      costs.push(p);
+      lv += 1;
+      p = Math.max(0, basePrice(mode, lv, config.upgradeCustom) - discount);
+    }
+    if (!config.chainUpgrade) return { want: true, count: 1, cost: costs[0] };
+    var free = Math.max(0, available - refreshCost - buyCost - other);
+    var sum = 0;
+    var count = 0;
+    for (var i = 0; i < costs.length; i++) {
+      if (sum + costs[i] <= free) {
+        sum += costs[i];
+        count += 1;
+      } else {
+        break;
+      }
+    }
+    if (count === 0) {
+      count = 1;
+      sum = costs[0];
+    }
+    return { want: true, count: count, cost: sum };
+  }
+
+  /** 按明确目标等级计算升级总价；不根据资金自动截断，交给 fitPlan 处理。 */
+  function plannedUpgradeToLevel(config, mode, level, price, targetLevel, discount) {
+    if (level >= 6) return { want: false, count: 0, cost: 0 };
+    var target = Math.min(6, Math.max(level + 1, targetLevel || level + 1));
+    var count = target - level;
+    var costs = [];
+    var lv = level;
+    var p = Math.max(0, price - discount);
+    for (var i = 0; i < count && lv < 6; i++) {
+      costs.push(p);
+      lv += 1;
+      p = Math.max(0, basePrice(mode, lv, config.upgradeCustom) - discount);
+    }
+    var sum = costs.reduce(function (a, b) { return a + b; }, 0);
+    return { want: true, count: costs.length, cost: sum };
+  }
+
+  /** 每回合的经济效果：收入、升级/购牌折扣、免费刷新、触发状态。 */
+  function buildEconRound(config, mode) {
+    var arr = [];
+    for (var i = 0; i <= mode.rounds; i++) {
+      arr[i] = { income: 0, upgradeDiscount: 0, buyDiscount: 0, freeRefresh: 0, labels: [], notes: [] };
+    }
+    function addIncome(r, amount, label) {
+      if (r < config.startRound || r > config.endRound) return;
+      arr[r].income += amount;
+      arr[r].labels.push(label + " +" + (Math.round(amount * 10) / 10));
+    }
+    function addNote(r, note) {
+      if (r < config.startRound || r > config.endRound) return;
+      arr[r].notes.push(note);
+    }
+    function addRange(e, fn) {
+      for (var r = Math.max(e.round, config.startRound); r <= Math.min(e.endRound, config.endRound); r++) fn(r);
+    }
+    config.econEffects.forEach(function (e) {
+      if (e.type === "fundsOnce" || e.type === "randomFunds") {
+        addIncome(e.round, e.amount, e.label);
+      } else if (e.type === "conditionalFunds") {
+        if (e.realized) addIncome(e.round, e.amount, e.label + "（已触发）");
+        else addNote(e.round, e.label + "：未触发（记 0）");
+      } else if (e.type === "saleOnce") {
+        if (e.realized) {
+          if (e.amount > 0) addIncome(e.round, e.amount, e.label + "（已出售）");
+          if (e.extraAmount > 0) addIncome(e.round + 1, e.extraAmount, e.label + "（下回合额外）");
+        } else {
+          addNote(e.round, e.label + "：未出售（记 0）");
+        }
+      } else if (e.type === "freeRefreshOnce") {
+        if (e.realized) {
+          arr[e.round].freeRefresh += e.amount;
+          arr[e.round].labels.push(e.label + "（一次性免费刷新 +" + e.amount + "）");
+        } else {
+          addNote(e.round, e.label + "：未触发（免费刷新记 0）");
+        }
+      } else if (e.type === "fundsPerRound") {
+        addRange(e, function (r) { addIncome(r, e.amount, e.label); });
+      } else if (e.type === "upgradeDiscount") {
+        addRange(e, function (r) {
+          arr[r].upgradeDiscount += e.amount;
+          arr[r].labels.push(e.label + "（每次升级价 -" + (Math.round(e.amount * 10) / 10) + "，范围 R" + e.round + "–R" + e.endRound + "）");
+        });
+      } else if (e.type === "buyDiscount") {
+        addRange(e, function (r) {
+          arr[r].buyDiscount += e.amount;
+          arr[r].labels.push(e.label + "（估算：按购牌预算 -" + (Math.round(e.amount * 10) / 10) + "/回合）");
+        });
+      } else if (e.type === "freeRefresh") {
+        addRange(e, function (r) {
+          arr[r].freeRefresh += e.amount;
+          arr[r].labels.push(e.label + "（每回合免费刷新 +" + e.amount + "）");
+        });
+      }
+    });
+    if (config.vision.enabled) {
+      var v = config.vision;
+      var startLayers = v.startLayers;
+      var per = v.perRound;
+      var vShare = v.buyShare / 100;
+      var delay = v.creditDelay || 0;
+      var d80 = false;
+      var d150 = false;
+      if (v.applyDiscount && startLayers >= 80) {
+        d80 = true;
+        for (var rs80 = config.startRound; rs80 <= config.endRound; rs80++) arr[rs80].buyDiscount += 1 * vShare;
+        arr[config.startRound].labels.push("远见 80 层（估算：仅远见，按购牌 " + v.buyShare + "% -1）");
+      }
+      if (v.applyDiscount && startLayers >= 150) {
+        d150 = true;
+        for (var rs150 = config.startRound; rs150 <= config.endRound; rs150++) arr[rs150].buyDiscount += 1 * vShare;
+        arr[config.startRound].labels.push("远见 150 层（估算：仅远见，按购牌 " + v.buyShare + "% 再 -1）");
+      }
+      for (var r = config.startRound; r <= config.endRound; r++) {
+        var before = startLayers + per * (r - config.startRound);
+        var after = before + per;
+        var crossed = Math.floor(after / 10) - Math.floor(before / 10);
+        if (crossed > 0) {
+          var creditRound = r + delay;
+          addIncome(creditRound, crossed * 2, "远见 " + crossed + "×10层（下一休整期到账）");
+          arr[r].notes.push("远见 " + crossed + "×10层：到账 R" + creditRound + "（进入下一休整期）");
+        }
+        if (v.applyDiscount) {
+          if (!d80 && after >= 80) {
+            d80 = true;
+            for (var r80 = r; r80 <= config.endRound; r80++) arr[r80].buyDiscount += 1 * vShare;
+            arr[r].labels.push("远见 80 层（估算：仅远见，按购牌 " + v.buyShare + "% -1）");
+          }
+          if (!d150 && after >= 150) {
+            d150 = true;
+            for (var r150 = r; r150 <= config.endRound; r150++) arr[r150].buyDiscount += 1 * vShare;
+            arr[r].labels.push("远见 150 层（估算：仅远见，按购牌 " + v.buyShare + "% 再 -1）");
+          }
+        }
+      }
+    }
+    BOUNTY_ROUNDS.forEach(function (selectRound) {
+      var key = "r" + selectRound;
+      var b = config.bounties[key];
+      if (!b || !b.enabled || !(b.reward > 0)) return;
+      b.outcomes.forEach(function (realized, idx) {
+        var battleRound = selectRound + idx;
+        var creditRound = battleRound + b.creditDelay;
+        var label = "悬赏 R" + selectRound + " 第" + (idx + 1) + "场";
+        if (b.target) label += "（" + b.target + "）";
+        if (!realized) {
+          addNote(creditRound, label + "：未兑现（记 0）");
+          return;
+        }
+        if (creditRound < config.startRound || creditRound > config.endRound) return;
+        addIncome(creditRound, b.reward, label);
+      });
+    });
+    return arr;
+  }
+
+  function simulateRoute(config, mode, income, econ, routeId) {
+    var route = makeRoute(config, mode, routeId);
+    var level = config.level;
+    var price = Number.isFinite(config.upgradePrice) && config.upgradePrice >= 0
+      ? Math.trunc(config.upgradePrice)
+      : Math.max(0, basePrice(mode, level, config.upgradeCustom) - config.stayedRounds);
+    var carry = 0;
+    var rows = [];
+    var firstLevelRound = {};
+    var stopped = false;
+    var stopRound = null;
+    var depositBought = false;
+    var depositDone = false;
+
+    for (var r = config.startRound; r <= config.endRound; r++) {
+      if (r > config.startRound) price = Math.max(0, price - 1);
+      var priceBefore = price;
+
+      var planRow = route.customPlan && config.routeC.plan[String(r)] ? config.routeC.plan[String(r)] : null;
+      var isStayPhase = route.policy === "asap" ? false : (route.customPlan ? false : r < route.targetRound);
+      var refresh = planRow && planRow.refresh != null
+        ? planRow.refresh
+        : config.baseRefresh + (isStayPhase ? route.extraRefresh : 0);
+      var buy = planRow && planRow.buy != null
+        ? planRow.buy
+        : config.baseBuy + (isStayPhase ? route.extraBuy : 0);
+
+      var econRow = (econ && econ[r]) || { income: 0, upgradeDiscount: 0, buyDiscount: 0, freeRefresh: 0, labels: [], notes: [] };
+      var upgradeDiscount = econRow.upgradeDiscount;
+      var buyDiscount = econRow.buyDiscount;
+      var freeRefresh = econRow.freeRefresh;
+      var refreshCost = Math.max(0, refresh - freeRefresh);
+      var buyCost = Math.max(0, buy - buyDiscount);
+
+      var incomeAmount = r === config.startRound ? 0 : (income[r] || 0);
+      var carryIn = r === config.startRound ? 0 : carry;
+      var interest = (config.strategy === "cannott" && carryIn >= 5) ? 1 : 0;
+      var available = (r === config.startRound ? config.startFunds : 0) + incomeAmount + carryIn + interest + econRow.income;
+
+      var depositIncome = 0;
+      var depositCost = 0;
+      var depositSkipped = false;
+      if (config.deposit.enabled && r === config.deposit.buyRound) {
+        if (available >= config.deposit.cost) {
+          depositCost = config.deposit.cost;
+          depositBought = true;
+          if (config.deposit.mode === "immediate") {
+            depositIncome = config.deposit.baseValue;
+            depositDone = true;
+            available += depositIncome;
+          }
+        } else {
+          depositSkipped = true;
+          depositBought = false;
+        }
+      }
+      if (config.deposit.enabled && config.deposit.mode === "hold" && r === config.deposit.cashOutRound && depositBought && !depositDone) {
+        depositIncome = config.deposit.baseValue + config.deposit.valuePerRound * (config.deposit.cashOutRound - config.deposit.buyRound);
+        depositDone = true;
+        available += depositIncome;
+      }
+      var other = depositCost;
+
+      var wantUpgrade = level < 6;
+      var targetLevel = null;
+      if (route.customPlan) {
+        targetLevel = planRow && planRow.level != null ? planRow.level : null;
+        wantUpgrade = wantUpgrade && targetLevel !== null && targetLevel > level;
+      } else {
+        if (route.policy === "stay" || route.policy === "target") {
+          wantUpgrade = wantUpgrade && r >= route.targetRound;
+        }
+        if (wantUpgrade && route.policy === "target" && route.targetLevel) {
+          targetLevel = route.targetLevel;
+          wantUpgrade = targetLevel > level;
+        }
+      }
+      var upgradePlan = wantUpgrade
+        ? (targetLevel !== null
+          ? plannedUpgradeToLevel(config, mode, level, price, targetLevel, upgradeDiscount)
+          : plannedUpgrade(config, mode, level, price, available, refreshCost, buyCost, other, upgradeDiscount))
+        : { want: false, count: 0, cost: 0 };
+      var planned = upgradePlan.cost + refreshCost + buyCost + other;
+      var gap = Math.max(0, planned - available);
+
+      var fit = fitPlan(available, upgradePlan.cost, refreshCost, buyCost, other, config.shortfallPolicy, upgradePlan.want);
+      var actualUpgrade = !!fit.upgrade;
+      var actualUpgradeCount = actualUpgrade ? upgradePlan.count : 0;
+      var actualUpgradeCost = actualUpgrade ? fit.upgradeCost : 0;
+      var actualRefreshCost = fit.refreshCost;
+      var actualBuyCost = fit.buyCost;
+      var actualOther = fit.other;
+      var actualSpend = actualUpgradeCost + actualRefreshCost + actualBuyCost + actualOther;
+      if (actualSpend > available) {
+        actualUpgrade = false;
+        actualUpgradeCount = 0;
+        actualUpgradeCost = 0;
+        actualRefreshCost = 0;
+        actualBuyCost = 0;
+        actualOther = 0;
+        actualSpend = 0;
+        fit.fallback = "预算不足，全部顺延";
+      }
+      var leftover = available - actualSpend;
+      var levelBefore = level;
+      if (actualUpgrade) {
+        for (var k = 0; k < actualUpgradeCount; k++) {
+          level += 1;
+          price = level >= 6 ? 0 : basePrice(mode, level, config.upgradeCustom);
+          if (!firstLevelRound[level]) firstLevelRound[level] = r;
+        }
+      }
+      var carryOut = 0;
+      if (config.strategy === "cannott") carryOut = leftover;
+      else if (config.strategy === "laoli" && r <= 2) carryOut = leftover;
+
+      rows.push({
+        round: r,
+        income: incomeAmount,
+        carryIn: carryIn,
+        interest: interest,
+        econIncome: econRow.income,
+        econLabels: econRow.labels,
+        econNotes: econRow.notes,
+        depositIncome: depositIncome,
+        depositCost: depositCost,
+        depositBought: depositBought,
+        depositSkipped: depositSkipped,
+        available: available,
+        priceBefore: priceBefore,
+        upgradeDiscount: upgradeDiscount,
+        buyDiscount: buyDiscount,
+        freeRefresh: freeRefresh,
+        desiredUpgrade: upgradePlan.want,
+        desiredUpgradeCount: upgradePlan.count,
+        desiredUpgradeCost: upgradePlan.cost,
+        refresh: refresh,
+        refreshCost: refreshCost,
+        buy: buy,
+        buyCost: buyCost,
+        other: other,
+        planned: planned,
+        gap: gap,
+        actualUpgrade: actualUpgrade,
+        actualUpgradeCount: actualUpgradeCount,
+        actualUpgradeCost: actualUpgradeCost,
+        actualRefresh: actualRefreshCost,
+        actualRefreshCost: actualRefreshCost,
+        actualBuy: actualBuyCost,
+        actualBuyCost: actualBuyCost,
+        actualOther: actualOther,
+        actualSpend: actualSpend,
+        leftover: leftover,
+        carryOut: carryOut,
+        levelBefore: levelBefore,
+        levelAfter: level,
+        fallback: fit.fallback,
+        stopped: fit.stopped
+      });
+
+      if (fit.stopped) {
+        stopped = true;
+        stopRound = r;
+        break;
+      }
+      carry = carryOut;
+    }
+
+    var totalPlanned = 0, totalActual = 0, totalGap = 0, totalRefresh = 0, totalBuy = 0, gapRounds = 0;
+    rows.forEach(function (row) {
+      totalPlanned += row.planned;
+      totalActual += row.actualSpend;
+      totalGap += row.gap;
+      totalRefresh += row.actualRefreshCost;
+      totalBuy += row.actualBuyCost;
+      if (row.gap > 0) gapRounds += 1;
+    });
+
+    return {
+      id: routeId,
+      name: route.name,
+      policy: route.policy,
+      targetRound: route.targetRound,
+      targetLevel: route.targetLevel,
+      customPlan: route.customPlan,
+      extraRefresh: route.extraRefresh,
+      extraBuy: route.extraBuy,
+      rows: rows,
+      firstLevelRound: firstLevelRound,
+      finalLevel: level,
+      finalPrice: price,
+      totalPlanned: totalPlanned,
+      totalActual: totalActual,
+      totalGap: totalGap,
+      totalRefresh: totalRefresh,
+      totalBuy: totalBuy,
+      gapRounds: gapRounds,
+      stopped: stopped,
+      stopRound: stopRound
+    };
+  }
+
+  function simulate(config, mode) {
+    var c = normalizeConfig(config, mode);
+    var income = buildIncome(c, mode);
+    var econ = buildEconRound(c, mode);
+    var routes = ["A", "B", "C"].map(function (id) {
+      return simulateRoute(c, mode, income, econ, id);
+    });
+    return {
+      config: c,
+      mode: mode,
+      income: income,
+      econ: econ,
+      vision: c.vision,
+      routes: routes
+    };
+  }
+
+  return {
+    clamp: clamp,
+    basePrice: basePrice,
+    buildIncome: buildIncome,
+    normalizeConfig: normalizeConfig,
+    fitPlan: fitPlan,
+    plannedUpgrade: plannedUpgrade,
+    buildEconRound: buildEconRound,
+    simulate: simulate,
+    simulateRoute: simulateRoute
+  };
+});
+</script>
+  <script>
+/* 卫戍协议经济路线推演器 · 页面交互 */
+(function () {
+  "use strict";
+
+  var Rules = window.Rules;
+  var Calc = window.Calc;
+  var state = {
+    selectedRoute: "A",
+    priceManual: false,
+    lastResult: null,
+    openRows: {},
+    econEffects: [],
+    bounties: {
+      r3: { enabled: false, target: "", reward: 0, duration: 1, creditDelay: 1, outcomes: [false] },
+      r9: { enabled: false, target: "", reward: 0, duration: 1, creditDelay: 1, outcomes: [false] }
+    },
+    routeC: { customPlan: false, plan: {} }
+  };
+  var renderTimer = null;
+
+  function $(id) { return document.getElementById(id); }
+  function num(id, fallback) {
+    var v = Number($(id).value);
+    return Number.isFinite(v) ? v : fallback;
+  }
+  function fmt(n) {
+    n = Number(n);
+    if (!Number.isFinite(n)) return "0";
+    return Number.isInteger(n) ? String(n) : String(Math.round(n * 10) / 10);
+  }
+  function signed(n) {
+    n = Number(n);
+    if (!Number.isFinite(n) || n === 0) return "0";
+    return (n > 0 ? "+" : "") + Math.round(n);
+  }
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+  function parseList(text) {
+    return String(text || "")
+      .split(/[,\s，、]+/)
+      .map(function (x) { return Number(x); })
+      .filter(function (x) { return Number.isFinite(x) && x >= 0; });
+  }
+
+  function currentMode() {
+    return Rules.MODES[$("mode").value] || Rules.MODES[Rules.DEFAULTS.modeKey];
+  }
+
+  function populateModes() {
+    var groups = [
+      { label: "高难优先", keys: ["ind-5-20", "ally-ultimate"] },
+      { label: "其他同盟", keys: ["ally-danger", "ally-hard", "ally-standard"] },
+      { label: "其他", keys: ["ind-1-4", "speed"] }
+    ];
+    var html = "";
+    groups.forEach(function (g) {
+      html += '<optgroup label="' + esc(g.label) + '">';
+      g.keys.forEach(function (key) {
+        var m = Rules.MODES[key];
+        if (m) html += '<option value="' + esc(key) + '">' + esc(m.short) + "（" + m.rounds + " 回合）</option>";
+      });
+      html += "</optgroup>";
+    });
+    $("mode").innerHTML = html;
+  }
+
+  function populateSources() {
+    var html = Rules.SOURCES.map(function (s) {
+      var head = s.url
+        ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">' + esc(s.label) + "</a>"
+        : "<strong>" + esc(s.label) + "</strong>";
+      return "<li>" + head + "<span>" + esc(s.note) + "</span></li>";
+    }).join("");
+    $("source-list").innerHTML = html;
+  }
+
+  function defaults() {
+    var d = JSON.parse(JSON.stringify(Rules.DEFAULTS));
+    d.incomePreset = Rules.INCOME_CANDIDATE.slice();
+    d.incomeCustom = [];
+    d.upgradeCustom = null;
+    return d;
+  }
+
+  function readConfig() {
+    var mode = currentMode();
+    return {
+      modeKey: $("mode").value,
+      startRound: num("startRound", 1),
+      endRound: num("endRound", mode.rounds),
+      startFunds: num("startFunds", 4),
+      level: num("level", 1),
+      stayedRounds: num("stayedRounds", 0),
+      upgradePrice: num("upgradePrice", 0),
+      incomeMode: $("incomeMode").value,
+      incomePreset: Rules.INCOME_CANDIDATE.slice(),
+      incomeFlat: num("incomeFlat", 6),
+      incomeCustom: parseList($("incomeCustom").value),
+      incomeCap: $("incomeMode").value === "preset" ? Rules.INCOME_CAP : 99,
+      strategy: $("strategy").value,
+      baseBuy: num("baseBuy", 0),
+      baseRefresh: num("baseRefresh", 0),
+      shortfallPolicy: $("shortfallPolicy").value,
+      chainUpgrade: $("chainUpgrade").checked,
+      econEffects: state.econEffects.map(function (e) {
+        return {
+          id: e.id, label: e.label, type: e.type, amount: e.amount,
+          extraAmount: e.extraAmount || 0,
+          round: e.round, endRound: e.endRound, realized: !!e.realized,
+          estimate: !!e.estimate,
+          source: e.source || "econ"
+        };
+      }),
+      bounties: {
+        r3: JSON.parse(JSON.stringify(state.bounties.r3)),
+        r9: JSON.parse(JSON.stringify(state.bounties.r9))
+      },
+      vision: {
+        enabled: $("visionEnabled").checked,
+        startLayers: num("visionStartLayers", 0),
+        perRound: num("visionPerRound", 0),
+        applyDiscount: $("visionApplyDiscount").checked,
+        buyShare: num("visionBuyShare", 100)
+      },
+      routeB: {
+        stayRounds: num("stayRounds", 2),
+        extraRefresh: num("extraRefresh", 2),
+        extraBuy: num("extraBuy", 3)
+      },
+      routeC: {
+        targetRound: num("targetRound", 4),
+        targetLevel: $("targetLevel").value ? Number($("targetLevel").value) : null,
+        customPlan: $("customPlanEnabled").checked,
+        plan: JSON.parse(JSON.stringify(state.routeC.plan || {})),
+        extraRefresh: num("extraRefreshC", 1),
+        extraBuy: num("extraBuyC", 1)
+      },
+      deposit: {
+        enabled: $("depositEnabled").checked,
+        mode: $("depositMode").value,
+        buyRound: num("depositBuyRound", 1),
+        cost: num("depositCost", 2),
+        baseValue: num("depositBaseValue", 1),
+        valuePerRound: num("depositValuePerRound", 1),
+        cashOutRound: num("depositCashOutRound", mode.rounds)
+      },
+      upgradeCustom: null
+    };
+  }
+
+  function applyConfig(c, manualPrice) {
+    var modeKey = Rules.MODES[c.modeKey] ? c.modeKey : Rules.DEFAULTS.modeKey;
+    var mode = Rules.MODES[modeKey];
+    $("mode").value = modeKey;
+    $("startRound").value = c.startRound != null ? c.startRound : 1;
+    $("endRound").value = c.endRound != null ? c.endRound : mode.rounds;
+    $("startFunds").value = c.startFunds != null ? c.startFunds : 4;
+    $("level").value = c.level != null ? c.level : 1;
+    $("stayedRounds").value = c.stayedRounds != null ? c.stayedRounds : 0;
+    $("upgradePrice").value = c.upgradePrice != null ? c.upgradePrice : 0;
+    $("incomeMode").value = c.incomeMode || "preset";
+    $("incomeFlat").value = c.incomeFlat != null ? c.incomeFlat : 6;
+    $("incomeCustom").value = Array.isArray(c.incomeCustom) ? c.incomeCustom.join(",") : "";
+    $("strategy").value = c.strategy || "none";
+    $("baseBuy").value = c.baseBuy != null ? c.baseBuy : 0;
+    $("baseRefresh").value = c.baseRefresh != null ? c.baseRefresh : 0;
+    $("shortfallPolicy").value = c.shortfallPolicy || "deferUpgrade";
+    $("chainUpgrade").checked = !!c.chainUpgrade;
+    $("stayRounds").value = c.routeB ? c.routeB.stayRounds : 2;
+    $("extraRefresh").value = c.routeB ? c.routeB.extraRefresh : 2;
+    $("extraBuy").value = c.routeB ? c.routeB.extraBuy : 3;
+    $("targetRound").value = c.routeC ? c.routeC.targetRound : 4;
+    $("targetLevel").value = c.routeC && c.routeC.targetLevel ? String(c.routeC.targetLevel) : "";
+    $("customPlanEnabled").checked = !!(c.routeC && c.routeC.customPlan);
+    $("extraRefreshC").value = c.routeC ? c.routeC.extraRefresh : 1;
+    $("extraBuyC").value = c.routeC ? c.routeC.extraBuy : 1;
+    $("depositEnabled").checked = !!(c.deposit && c.deposit.enabled);
+    var nc = Calc.normalizeConfig(c, mode);
+    $("depositMode").value = nc.deposit.mode;
+    $("depositBuyRound").value = nc.deposit.buyRound;
+    $("depositCost").value = nc.deposit.cost;
+    $("depositBaseValue").value = nc.deposit.baseValue;
+    $("depositValuePerRound").value = nc.deposit.valuePerRound;
+    $("depositCashOutRound").value = nc.deposit.cashOutRound;
+    state.econEffects = JSON.parse(JSON.stringify(nc.econEffects));
+    state.bounties = JSON.parse(JSON.stringify(nc.bounties));
+    state.routeC = {
+      customPlan: !!nc.routeC.customPlan,
+      plan: JSON.parse(JSON.stringify(nc.routeC.plan || {}))
+    };
+    $("visionEnabled").checked = !!nc.vision.enabled;
+    $("visionStartLayers").value = nc.vision.startLayers;
+    $("visionPerRound").value = nc.vision.perRound;
+    $("visionApplyDiscount").checked = !!nc.vision.applyDiscount;
+    $("visionBuyShare").value = nc.vision.buyShare;
+    state.priceManual = !!manualPrice;
+    syncUI();
+    renderEconList();
+    renderBounties();
+    renderPlan();
+    validateForm();
+  }
+
+  function autoPrice() {
+    var mode = currentMode();
+    var level = Number($("level").value) || 1;
+    var stayed = Number($("stayedRounds").value) || 0;
+    if (level >= 6) {
+      $("upgradePrice").value = 0;
+    } else {
+      var base = Calc.basePrice(mode, level, null);
+      $("upgradePrice").value = Math.max(0, base - stayed);
+    }
+  }
+
+  var ECON_PRESETS = {
+    coin1: { label: "盟约之币", type: "fundsOnce", amount: 1, offset: 0 },
+    coin2: { label: "盟约之币·进阶", type: "fundsOnce", amount: 2, offset: 0 },
+    eye2: { label: "见钱眼开玩偶（下回合）", type: "fundsOnce", amount: 2, offset: 1 },
+    eye4: { label: "见钱眼开玩偶·进阶（下回合）", type: "fundsOnce", amount: 4, offset: 1 },
+    thrift1: { label: "精打细算玩偶", type: "fundsPerRound", amount: 1, offset: 0 },
+    thrift2: { label: "精打细算玩偶·进阶", type: "fundsPerRound", amount: 2, offset: 0 },
+    pig35: { label: "驮兽储蓄罐（期望）", type: "randomFunds", amount: 3.5, offset: 0 },
+    pig7: { label: "驮兽储蓄罐·进阶（期望）", type: "randomFunds", amount: 7, offset: 0 },
+    luck35: { label: "幸运硬币（期望）", type: "randomFunds", amount: 3.5, offset: 0 },
+    duck1: { label: "鸭爵（击倒，需确认）", type: "conditionalFunds", amount: 1, offset: 0 },
+    hedge1: { label: "褐果（售出）", type: "saleOnce", amount: 1, extraAmount: 1, offset: 0 },
+    hedge2: { label: "褐果·进阶（售出）", type: "saleOnce", amount: 1, extraAmount: 2, offset: 0 },
+    podenco1: { label: "波登可（售出）", type: "saleOnce", amount: 1, extraAmount: 1, offset: 0 },
+    podenco2: { label: "波登可·进阶（售出）", type: "saleOnce", amount: 1, extraAmount: 2, offset: 0 },
+    justin: { label: "小贾斯汀（期望 3.5，需确认）", type: "conditionalFunds", amount: 3.5, offset: 0 },
+    faith: { label: "信仰搅拌机（R4，需确认）", type: "conditionalFunds", amount: 10, offset: 3 },
+    laoli1: { label: "老鲤整备（基础，需确认）", type: "conditionalFunds", amount: 1, offset: 1 },
+    laoli2: { label: "老鲤整备（进阶，需确认）", type: "conditionalFunds", amount: 2, offset: 1 },
+    wendy1: { label: "温蒂出售（基础）", type: "saleOnce", amount: 3, offset: 0 },
+    wendy2: { label: "温蒂·进阶出售", type: "saleOnce", amount: 6, offset: 0 },
+    ecko1: { label: "异客 / 诗怀雅（盟约之币，需确认）", type: "conditionalFunds", amount: 1, offset: 0 },
+    ecko2: { label: "异客 / 诗怀雅·进阶（需确认）", type: "conditionalFunds", amount: 2, offset: 0 },
+    zhijian: { label: "至简（3 阶，购买价 1；省 2/个，估算）", type: "buyDiscount", amount: 2, offset: 0, estimate: true },
+    zhenli: { label: "真理（2 阶，购买价 1；省 1/个，估算）", type: "buyDiscount", amount: 1, offset: 0, estimate: true },
+    aosta1: { label: "奥斯塔（免费刷新 1 次，需确认）", type: "freeRefreshOnce", amount: 1, offset: 0 },
+    aosta2: { label: "奥斯塔（免费刷新 2 次，需确认）", type: "freeRefreshOnce", amount: 2, offset: 0 },
+    aosta3: { label: "奥斯塔（免费刷新 3 次，需确认）", type: "freeRefreshOnce", amount: 3, offset: 0 },
+    miracle: { label: "奇迹（免费刷新，需确认）", type: "freeRefreshOnce", amount: 1, offset: 0 },
+    cast1: { label: "铸铁出售（基础）", type: "saleOnce", amount: 2, offset: 0 },
+    cast2: { label: "铸铁·进阶出售", type: "saleOnce", amount: 4, offset: 0 },
+    saleManual: { label: "手动出售收入（一次性）", type: "saleOnce", amount: 1, offset: 0 },
+    updiscount: { label: "升级费用折扣（如娜仁图亚）", type: "upgradeDiscount", amount: 3, offset: 0 },
+    buyDiscount: { label: "购牌折扣（估算）", type: "buyDiscount", amount: 1, offset: 0, estimate: true },
+    freeRefresh: { label: "免费刷新（明确每回合持续）", type: "freeRefresh", amount: 1, offset: 0 },
+    conditional1: { label: "条件资金（需确认）", type: "conditionalFunds", amount: 1, offset: 0 },
+    custom: { label: "自定义经济效果", type: "fundsOnce", amount: 0, offset: 0 }
+  };
+
+  var ECON_TYPE_LABELS = {
+    fundsOnce: "一次性资金",
+    fundsPerRound: "每回合资金",
+    randomFunds: "随机资金（期望）",
+    conditionalFunds: "条件资金（需兑现）",
+    saleOnce: "一次性出售（条件）",
+    freeRefreshOnce: "一次性免费刷新（条件）",
+    upgradeDiscount: "升级折扣（每次）",
+    buyDiscount: "购牌折扣（估算）",
+    freeRefresh: "免费刷新（每回合）"
+  };
+
+  var ECON_RANGE_TYPES = ["fundsPerRound", "upgradeDiscount", "buyDiscount", "freeRefresh"];
+
+  function econTypeOptions(selected) {
+    return Object.keys(ECON_TYPE_LABELS).map(function (k) {
+      return '<option value="' + k + '"' + (k === selected ? " selected" : "") + ">" + ECON_TYPE_LABELS[k] + "</option>";
+    }).join("");
+  }
+
+  function econId() {
+    return "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  }
+
+  function renderEconList() {
+    var mode = currentMode();
+    var rounds = mode.rounds;
+    var html = state.econEffects.map(function (e) {
+      var isRange = ECON_RANGE_TYPES.indexOf(e.type) >= 0;
+      var isConditional = ["conditionalFunds", "saleOnce", "freeRefreshOnce"].indexOf(e.type) >= 0;
+      var isSale = e.type === "saleOnce";
+      var amountLabel = (e.type === "freeRefresh" || e.type === "freeRefreshOnce") ? "次数" : (e.type === "upgradeDiscount" || e.type === "buyDiscount" ? "折扣/回合" : (isSale ? "出售金额" : "金额"));
+      var triggerLabel = isSale ? "出售回合" : "触发回合";
+      var realizedLabel = isSale ? "已出售（未勾选记 0）" : "已触发（未勾选记 0）";
+      return '<div class="econ-row" data-id="' + esc(e.id) + '">' +
+        '<div class="econ-row-head">' +
+        '<input class="econ-label" data-field="label" value="' + esc(e.label) + '" aria-label="经济效果名称">' +
+        '<button type="button" class="econ-remove" data-remove="' + esc(e.id) + '" aria-label="删除这条经济效果">×</button>' +
+        "</div>" +
+        '<label class="field"><span>类型</span><select data-field="type">' + econTypeOptions(e.type) + "</select></label>" +
+        '<div class="field-row three">' +
+        '<label class="field"><span>' + amountLabel + '</span><input type="number" data-field="amount" step="0.5" min="0" value="' + esc(e.amount) + '"></label>' +
+        '<label class="field"><span>' + (isRange ? "起始回合" : triggerLabel) + '</span><input type="number" data-field="round" step="1" min="1" max="' + rounds + '" value="' + esc(e.round) + '"></label>' +
+        '<label class="field"><span>' + (isRange ? "结束回合" : "持续") + '</span>' +
+        (isRange
+          ? '<input type="number" data-field="endRound" step="1" min="1" max="' + rounds + '" value="' + esc(e.endRound || rounds) + '">'
+          : '<input type="text" value="一次性" disabled>') +
+        "</label>" +
+        "</div>" +
+        (isSale
+          ? '<label class="field"><span>下回合额外（同一次出售）</span><input type="number" data-field="extraAmount" step="0.5" min="0" value="' + esc(e.extraAmount || 0) + '"></label>'
+          : "") +
+        (isConditional
+          ? '<label class="switch"><input type="checkbox" data-field="realized"' + (e.realized ? " checked" : "") + '><span>' + realizedLabel + '</span></label>'
+          : "") +
+        (e.estimate || e.type === "buyDiscount"
+          ? '<p class="hint">估算：按购牌预算抵扣，不逐干员/逐单计算。</p>'
+          : "") +
+        "</div>";
+    }).join("");
+    $("econ-list").innerHTML = html || '<p class="hint econ-empty">还没有经济效果。可从上方选择一个预设，或添加“自定义”。</p>';
+  }
+
+  function addEconPreset() {
+    var key = $("econPreset").value;
+    var p = ECON_PRESETS[key] || ECON_PRESETS.custom;
+    var mode = currentMode();
+    var start = Number($("startRound").value) || 1;
+    var end = Number($("endRound").value) || mode.rounds;
+    var items = [p];
+    if (p.extra) items.push(p.extra);
+    items.forEach(function (item) {
+      var round = Math.max(1, Math.min(mode.rounds, start + (item.offset || 0)));
+      state.econEffects.push({
+        id: econId(),
+        label: item.label,
+        type: item.type,
+        amount: item.amount,
+        extraAmount: item.extraAmount || 0,
+        round: round,
+        endRound: ECON_RANGE_TYPES.indexOf(item.type) >= 0 ? end : round,
+        realized: false,
+        estimate: !!item.estimate,
+        source: "econ"
+      });
+    });
+    renderEconList();
+    scheduleRender();
+  }
+
+  function onEconInput(e) {
+    var row = e.target.closest && e.target.closest(".econ-row");
+    if (!row) return;
+    var id = row.getAttribute("data-id");
+    var item = state.econEffects.filter(function (x) { return x.id === id; })[0];
+    if (!item) return;
+    var field = e.target.getAttribute("data-field");
+    if (!field) return;
+    if (field === "label") item.label = e.target.value;
+    else if (field === "amount") item.amount = Math.max(0, Number(e.target.value) || 0);
+    else if (field === "extraAmount") item.extraAmount = Math.max(0, Number(e.target.value) || 0);
+    else if (field === "round") item.round = Math.max(1, Number(e.target.value) || 1);
+    else if (field === "endRound") item.endRound = Math.max(1, Number(e.target.value) || 1);
+    else if (field === "realized") item.realized = e.target.checked;
+    else if (field === "type") {
+      item.type = e.target.value;
+      if (ECON_RANGE_TYPES.indexOf(item.type) >= 0 && !item.endRound) item.endRound = Number($("endRound").value) || currentMode().rounds;
+      renderEconList();
+    }
+    scheduleRender();
+  }
+
+  function onEconClick(e) {
+    var btn = e.target.closest && e.target.closest("[data-remove]");
+    if (!btn) return;
+    var id = btn.getAttribute("data-remove");
+    state.econEffects = state.econEffects.filter(function (x) { return x.id !== id; });
+    renderEconList();
+    scheduleRender();
+  }
+
+  var BOUNTY_KEYS = ["r3", "r9"];
+
+  function bountySelectRound(key) { return key === "r9" ? 9 : 3; }
+
+  function bountyBattleCount(key) {
+    var b = state.bounties[key];
+    var select = bountySelectRound(key);
+    var rounds = currentMode().rounds;
+    var max = Math.max(1, rounds - select + 1);
+    if (!b) return 1;
+    return b.duration === 99 ? max : Math.max(1, Math.min(max, Number(b.duration) || 1));
+  }
+
+  function ensureOutcomes(key) {
+    var b = state.bounties[key];
+    if (!b) return;
+    var count = bountyBattleCount(key);
+    var old = Array.isArray(b.outcomes) ? b.outcomes : [];
+    var next = [];
+    for (var i = 0; i < count; i++) next.push(!!old[i]);
+    b.outcomes = next;
+  }
+
+  function renderBounties() {
+    var html = BOUNTY_KEYS.map(function (key) {
+      var b = state.bounties[key];
+      if (!b) return "";
+      ensureOutcomes(key);
+      var select = bountySelectRound(key);
+      var count = bountyBattleCount(key);
+      var outcomeHtml = "";
+      for (var i = 0; i < count; i++) {
+        var battleRound = select + i;
+        outcomeHtml += '<label class="outcome-chip"><input type="checkbox" data-bfield="outcome" data-index="' + i + '"' + (b.outcomes[i] ? " checked" : "") + "><span>第 " + (i + 1) + " 场（R" + battleRound + "）</span></label>";
+      }
+      return '<div class="bounty-card" data-key="' + key + '">' +
+        '<div class="bounty-head">' +
+        '<label class="switch"><input type="checkbox" data-bfield="enabled"' + (b.enabled ? " checked" : "") + '><span>选择 ' + key.toUpperCase() + " 悬赏</span></label>" +
+        '<span class="bounty-round">R' + select + "</span>" +
+        "</div>" +
+        '<div class="field-row">' +
+        '<label class="field"><span>目标（可选）</span><input list="bounty-targets" data-bfield="target" value="' + esc(b.target) + '" placeholder="如：墓碑"></label>' +
+        '<label class="field"><span>每场金额</span><input type="number" data-bfield="reward" min="0" max="99" step="1" value="' + esc(b.reward) + '"></label>' +
+        "</div>" +
+        '<div class="field-row">' +
+        '<label class="field"><span>持续场数</span><select data-bfield="duration">' +
+        '<option value="1"' + (b.duration === 1 ? " selected" : "") + ">1 场</option>" +
+        '<option value="2"' + (b.duration === 2 ? " selected" : "") + ">2 场</option>" +
+        '<option value="99"' + (b.duration === 99 ? " selected" : "") + ">直到结束</option>" +
+        "</select></label>" +
+        "</div>" +
+        '<p class="hint">到账：每场战斗结束后的下一休整期（R3→R4，R9→R10；多场依次顺延）。</p>' +
+        '<div class="outcome-list">' + outcomeHtml + "</div>" +
+        '<div class="outcome-actions"><button type="button" class="text-btn" data-baction="all">全部兑现</button><button type="button" class="text-btn" data-baction="none">全部未兑现</button></div>' +
+        '<p class="hint">只有勾选“兑现”的场次才计收入；未勾选记 0。</p>' +
+        "</div>";
+    }).join("");
+    $("bounty-list").innerHTML = html;
+  }
+
+  function onBountyInput(e) {
+    var card = e.target.closest && e.target.closest(".bounty-card");
+    if (!card) return;
+    var key = card.getAttribute("data-key");
+    var b = state.bounties[key];
+    if (!b) return;
+    var field = e.target.getAttribute("data-bfield");
+    if (!field) return;
+    if (field === "enabled") b.enabled = e.target.checked;
+    else if (field === "target") b.target = e.target.value;
+    else if (field === "reward") b.reward = Math.max(0, Number(e.target.value) || 0);
+    else if (field === "duration") {
+      b.duration = Number(e.target.value) === 99 ? 99 : (Number(e.target.value) === 2 ? 2 : 1);
+      ensureOutcomes(key);
+      renderBounties();
+    } else if (field === "outcome") {
+      var idx = Number(e.target.getAttribute("data-index"));
+      b.outcomes[idx] = e.target.checked;
+    }
+    scheduleRender();
+  }
+
+  function onBountyClick(e) {
+    var btn = e.target.closest && e.target.closest("[data-baction]");
+    if (!btn) return;
+    var card = btn.closest(".bounty-card");
+    var key = card.getAttribute("data-key");
+    var b = state.bounties[key];
+    if (!b) return;
+    var action = btn.getAttribute("data-baction");
+    b.outcomes = b.outcomes.map(function () { return action === "all"; });
+    renderBounties();
+    scheduleRender();
+  }
+
+  function planEntry(round) {
+    return state.routeC.plan[String(round)] || null;
+  }
+
+  function renderPlan() {
+    var mode = currentMode();
+    var start = Number($("startRound").value) || 1;
+    var end = Number($("endRound").value) || mode.rounds;
+    var baseRefresh = Number($("baseRefresh").value) || 0;
+    var baseBuy = Number($("baseBuy").value) || 0;
+    var html = '<thead><tr><th>回合</th><th>目标等级</th><th>刷新</th><th>购牌预算</th></tr></thead><tbody>';
+    for (var r = Math.max(1, start); r <= Math.min(mode.rounds, end); r++) {
+      var p = planEntry(r) || {};
+      var level = p.level == null ? "" : String(p.level);
+      var refresh = p.refresh == null ? "" : String(p.refresh);
+      var buy = p.buy == null ? "" : String(p.buy);
+      html += '<tr><th scope="row">R' + r + "</th>" +
+        '<td><select data-plan-level data-round="' + r + '" aria-label="R' + r + ' 目标等级">' +
+        '<option value=""' + (level === "" ? " selected" : "") + ">不升</option>" +
+        [2, 3, 4, 5, 6].map(function (lv) {
+          return '<option value="' + lv + '"' + (level === String(lv) ? " selected" : "") + ">L" + lv + "</option>";
+        }).join("") +
+        "</select></td>" +
+        '<td><input type="number" min="0" max="20" step="1" inputmode="numeric" data-plan-refresh data-round="' + r + '" value="' + esc(refresh) + '" placeholder="' + esc(baseRefresh) + '" aria-label="R' + r + ' 刷新次数"></td>' +
+        '<td><input type="number" min="0" max="20" step="1" inputmode="numeric" data-plan-buy data-round="' + r + '" value="' + esc(buy) + '" placeholder="' + esc(baseBuy) + '" aria-label="R' + r + ' 购牌预算"></td>' +
+        "</tr>";
+    }
+    html += "</tbody>";
+    $("custom-plan").innerHTML = html;
+    $("custom-plan-wrap").hidden = !$("customPlanEnabled").checked;
+    $("c-standard-fields").hidden = $("customPlanEnabled").checked;
+  }
+
+  function setPlanValue(round, field, value) {
+    var key = String(round);
+    var p = state.routeC.plan[key] || { level: null, refresh: null, buy: null };
+    p[field] = value;
+    state.routeC.plan[key] = p;
+  }
+
+  function onPlanInput(e) {
+    var round = e.target.getAttribute("data-round");
+    if (!round) return;
+    var field = e.target.getAttribute("data-plan-level") !== null ? "level"
+      : (e.target.getAttribute("data-plan-refresh") !== null ? "refresh" : "buy");
+    var raw = e.target.value;
+    setPlanValue(round, field, raw === "" ? null : Math.max(0, Number(raw) || 0));
+    scheduleRender();
+  }
+
+  function onPlanClick(e) {
+    var preset = e.target.closest && e.target.closest("[data-plan-preset]");
+    if (preset) {
+      var key = preset.getAttribute("data-plan-preset");
+      state.routeC.plan = {};
+      if (key === "54") {
+        setPlanValue(3, "level", 2);
+        setPlanValue(5, "level", 4);
+        $("targetRound").value = 5;
+        $("targetLevel").value = "4";
+      } else if (key === "74") {
+        setPlanValue(4, "level", 2);
+        setPlanValue(5, "level", 3);
+        setPlanValue(7, "level", 4);
+        $("targetRound").value = 7;
+        $("targetLevel").value = "4";
+      } else {
+        var round = Number(key.split("-")[0]);
+        var level = Number(key.split("-")[1]);
+        setPlanValue(round, "level", level);
+        $("targetRound").value = round;
+        $("targetLevel").value = String(level);
+      }
+      $("customPlanEnabled").checked = true;
+      state.selectedRoute = "C";
+      renderPlan();
+      scheduleRender();
+      return;
+    }
+    if (e.target && e.target.id === "planClear") {
+      state.routeC.plan = {};
+      renderPlan();
+      scheduleRender();
+    }
+  }
+
+  function syncUI() {
+    var mode = currentMode();
+    var rounds = mode.rounds;
+    var start = Number($("startRound").value) || 1;
+    var end = Number($("endRound").value) || rounds;
+
+    $("startRound").min = 1;
+    $("startRound").max = rounds;
+    $("endRound").min = 1;
+    $("endRound").max = rounds;
+    $("targetRound").min = 1;
+    $("targetRound").max = rounds;
+    $("depositBuyRound").max = rounds;
+    $("depositCashOutRound").max = rounds;
+    $("depositBuyRound").min = start;
+    $("depositCashOutRound").min = start;
+    $("stayRounds").max = rounds;
+
+    if (start > rounds) start = rounds;
+    if (start < 1) start = 1;
+    $("startRound").value = start;
+    if (end > rounds) end = rounds;
+    if (end < start) end = start;
+    $("endRound").value = end;
+
+    if (Number($("targetRound").value) > rounds) $("targetRound").value = rounds;
+    if (Number($("targetRound").value) < start) $("targetRound").value = start;
+    var depBuy = Number($("depositBuyRound").value) || start;
+    var depCash = Number($("depositCashOutRound").value) || rounds;
+    if (depBuy < start) depBuy = start;
+    if (depBuy > rounds) depBuy = rounds;
+    if (depCash < depBuy) depCash = depBuy;
+    if (depCash > rounds) depCash = rounds;
+    $("depositBuyRound").value = depBuy;
+    $("depositCashOutRound").value = depCash;
+
+    var note = mode.note || "";
+    $("mode-note").textContent = note;
+
+    var isManual = state.priceManual;
+    var priceNote = "";
+    if (Number($("level").value) >= 6) {
+      priceNote = "已满级，不能再升。";
+    } else {
+      var base = Calc.basePrice(mode, Number($("level").value), null);
+      priceNote = "基础价 " + base + (Number($("stayedRounds").value) > 0 ? " − 停留 " + Number($("stayedRounds").value) : "") + " = " + $("upgradePrice").value + (isManual ? "（手动）" : "（自动）");
+    }
+    $("price-note").textContent = priceNote;
+
+    $("flat-wrap").hidden = $("incomeMode").value !== "flat";
+    $("custom-wrap").hidden = $("incomeMode").value !== "custom";
+    $("deposit-fields").hidden = !$("depositEnabled").checked;
+    $("deposit-cashout-wrap").hidden = $("depositMode").value !== "hold";
+    $("vision-fields").hidden = !$("visionEnabled").checked;
+    $("custom-plan-wrap").hidden = !$("customPlanEnabled").checked;
+    $("c-standard-fields").hidden = $("customPlanEnabled").checked;
+    state.econEffects.forEach(function (e) {
+      e.round = Math.max(1, Math.min(rounds, Number(e.round) || 1));
+      e.endRound = Math.max(e.round, Math.min(rounds, Number(e.endRound) || rounds));
+    });
+    BOUNTY_KEYS.forEach(function (key) {
+      var b = state.bounties[key];
+      if (b) ensureOutcomes(key);
+    });
+
+    var preview = "";
+    if ($("incomeMode").value === "preset") {
+      var parts = [];
+      for (var r = 1; r <= Math.min(rounds, Rules.INCOME_CANDIDATE.length); r++) {
+        parts.push("R" + r + " " + Rules.INCOME_CANDIDATE[r - 1]);
+      }
+      if (rounds > Rules.INCOME_CANDIDATE.length) parts.push("R" + (Rules.INCOME_CANDIDATE.length + 1) + "+ 11");
+      preview = "n18 实测：" + parts.join(" · ") + "（11 封顶；其他模式可切自定义）";
+    } else if ($("incomeMode").value === "flat") {
+      preview = "固定收入：每回合 " + $("incomeFlat").value + "（自定义假设）";
+    } else {
+      preview = "自定义：按输入逐回合读取；缺省项延续上一项。";
+    }
+    $("income-preview").textContent = preview;
+  }
+
+  function routeDesc(route, config) {
+    if (route.id === "A") return "保留基础购牌/刷新预算后，够升级价就升；不够则顺延。";
+    if (route.id === "B") {
+      return "先停 " + config.routeB.stayRounds + " 回合，每回合多刷 " + config.routeB.extraRefresh + " 次、多买 " + config.routeB.extraBuy + "。";
+    }
+    if (route.customPlan) return "按逐回合计划表：每回合的目标等级、刷新和购牌预算由你指定。";
+    var target = "第 " + config.routeC.targetRound + " 回合";
+    if (config.routeC.targetLevel) target += " 到 L" + config.routeC.targetLevel;
+    return target + "升本；停留期每回合多刷 " + config.routeC.extraRefresh + " 次、多买 " + config.routeC.extraBuy + "。";
+  }
+
+  function routeBadge(route) {
+    if (route.stopped) return { text: "已停止", cls: "bad" };
+    if (route.totalGap === 0) return { text: "无缺口", cls: "good" };
+    return { text: route.gapRounds + " 回合缺口", cls: "bad" };
+  }
+
+  function routeRisk(route) {
+    var minLeft = null;
+    var minRound = null;
+    var firstGap = null;
+    route.rows.forEach(function (row) {
+      if (minLeft === null || row.leftover < minLeft) {
+        minLeft = row.leftover;
+        minRound = row.round;
+      }
+      if (firstGap === null && row.gap > 0) firstGap = row.round;
+    });
+    var gapPhase = "";
+    if (firstGap !== null && route.targetRound && !route.customPlan) {
+      gapPhase = firstGap < route.targetRound ? "目标前" : (firstGap === route.targetRound ? "目标回合" : "目标后");
+    }
+    return {
+      minLeft: minLeft === null ? 0 : minLeft,
+      minRound: minRound,
+      firstGap: firstGap,
+      firstGapPhase: gapPhase,
+      gapRounds: route.gapRounds
+    };
+  }
+
+  function routeTargetText(route) {
+    if (route.id === "A") return "尽快";
+    if (route.customPlan) return "逐回合";
+    return "R" + route.targetRound + (route.targetLevel ? " / L" + route.targetLevel : "");
+  }
+
+  function renderRiskSummary(route) {
+    var risk = routeRisk(route);
+    var html = '<span class="risk-kicker">风险距离 · 当前路线</span>' +
+      '<strong>' + route.id + " · " + esc(route.name) + "</strong>" +
+      '<span><b>目标</b> ' + routeTargetText(route) + "</span>" +
+      '<span><b>最紧</b> ' + (risk.minRound ? "R" + risk.minRound + " · 结余 " + fmt(risk.minLeft) : "—") + "</span>" +
+      '<span><b>首个缺口</b> ' + (risk.firstGap ? "R" + risk.firstGap + (risk.firstGapPhase ? " · " + risk.firstGapPhase : "") : "无") + "</span>" +
+      '<span><b>缺口回合</b> ' + risk.gapRounds + "</span>";
+    $("risk-summary").innerHTML = html;
+    $("risk-summary").setAttribute("aria-label",
+      "风险距离。当前路线 " + route.id + " " + route.name +
+      "；目标 " + routeTargetText(route) +
+      "；最紧 " + (risk.minRound ? "R" + risk.minRound + "，结余 " + fmt(risk.minLeft) : "无") +
+      "；首个缺口 " + (risk.firstGap ? "R" + risk.firstGap + (risk.firstGapPhase ? "，" + risk.firstGapPhase : "") : "无") +
+      "；缺口回合 " + risk.gapRounds + "。");
+  }
+
+  function renderCards(result) {
+    var html = result.routes.map(function (route) {
+      var badge = routeBadge(route);
+      var risk = routeRisk(route);
+      var first3 = route.firstLevelRound[3] ? "R" + route.firstLevelRound[3] : "—";
+      var gapCls = route.totalGap > 0 ? "red" : "gold";
+      return '<button type="button" class="route-card" data-route="' + route.id + '" aria-pressed="' + (state.selectedRoute === route.id) + '">' +
+        '<span class="card-top"><span class="route-title"><span class="route-letter ' + route.id.toLowerCase() + '">' + route.id + '</span><span class="route-name">' + esc(route.name) + "</span></span>" +
+        '<span class="card-badge ' + badge.cls + '">' + badge.text + "</span></span>" +
+        '<span class="card-desc">' + esc(routeDesc(route, result.config)) + "</span>" +
+        '<span class="card-metrics">' +
+        '<span class="metric"><span>L3 到达</span><strong>' + first3 + "</strong></span>" +
+        '<span class="metric"><span>总支出</span><strong class="gold">' + fmt(route.totalActual) + "</strong></span>" +
+        '<span class="metric"><span>缺口合计</span><strong class="' + gapCls + '">' + fmt(route.totalGap) + "</strong></span>" +
+        "</span>" +
+        '<span class="card-risk">目标 ' + routeTargetText(route) +
+        " · 最紧 " + (risk.minRound ? "R" + risk.minRound + " / 结余 " + fmt(risk.minLeft) : "—") +
+        " · 首个缺口 " + (risk.firstGap ? "R" + risk.firstGap + (risk.firstGapPhase ? "/" + risk.firstGapPhase : "") : "无") + "</span></button>";
+    }).join("");
+    $("route-cards").innerHTML = html;
+    Array.prototype.forEach.call($("route-cards").querySelectorAll("[data-route]"), function (el) {
+      el.addEventListener("click", function () {
+        state.selectedRoute = el.getAttribute("data-route");
+        render();
+      });
+    });
+  }
+
+  function renderTabs(result) {
+    $("route-tabs").innerHTML = result.routes.map(function (route) {
+      return '<button type="button" class="route-tab" data-route="' + route.id + '" aria-pressed="' + (state.selectedRoute === route.id) + '">' +
+        '<span class="tab-letter">' + route.id + "</span>" + esc(route.name) + "</button>";
+    }).join("");
+    Array.prototype.forEach.call($("route-tabs").querySelectorAll("[data-route]"), function (el) {
+      el.addEventListener("click", function () {
+        state.selectedRoute = el.getAttribute("data-route");
+        render();
+      });
+    });
+  }
+
+  function renderChart(route, config, mode) {
+    var rows = route.rows;
+    if (!rows.length) {
+      $("chart").innerHTML = '<p class="hint">没有可绘制的回合。</p>';
+      return;
+    }
+    var w = 860, h = 300;
+    var pad = { l: 46, r: 18, t: 30, b: 36 };
+    var plotW = w - pad.l - pad.r;
+    var plotH = h - pad.t - pad.b;
+    var n = rows.length;
+    var maxVal = 10;
+    rows.forEach(function (row) {
+      maxVal = Math.max(maxVal, row.available, row.planned, row.actualSpend);
+    });
+    var yMax = Math.ceil(maxVal / 5) * 5;
+    if (yMax < 10) yMax = 10;
+    var group = plotW / n;
+    var barW = Math.max(4, Math.min(11, group * 0.22));
+    var barGap = Math.max(2, barW * 0.32);
+    function x(i) { return pad.l + group * (i + 0.5); }
+    function y(v) { return pad.t + plotH - (v / yMax) * plotH; }
+
+    var parts = [];
+    for (var v = 0; v <= yMax; v += 5) {
+      var yy = y(v);
+      parts.push('<line class="grid" x1="' + pad.l + '" y1="' + yy + '" x2="' + (w - pad.r) + '" y2="' + yy + '"/>');
+      parts.push('<text x="' + (pad.l - 8) + '" y="' + (yy + 3) + '" text-anchor="end">' + v + "</text>");
+    }
+    parts.push('<line class="axis" x1="' + pad.l + '" y1="' + (pad.t + plotH) + '" x2="' + (w - pad.r) + '" y2="' + (pad.t + plotH) + '"/>');
+
+    rows.forEach(function (row, i) {
+      var cx = x(i);
+      var aY = y(row.available);
+      var pY = y(row.planned);
+      var sY = y(row.actualSpend);
+      var aH = Math.max(1, y(0) - aY);
+      var pH = Math.max(1, y(0) - pY);
+      var sH = Math.max(1, y(0) - sY);
+      var title = "R" + row.round + "｜可用 " + fmt(row.available) + "｜计划 " + fmt(row.planned) + "｜实际 " + fmt(row.actualSpend) + "｜缺口 " + fmt(row.gap);
+      var xAvail = cx - barW - barGap;
+      var xActual = cx + barGap;
+      parts.push('<rect class="bar-avail" x="' + xAvail + '" y="' + aY + '" width="' + barW + '" height="' + aH + '" rx="2"><title>' + esc(title) + "</title></rect>");
+      if (row.planned > 0) {
+        parts.push('<rect class="bar-plan" x="' + (cx - barW / 2) + '" y="' + pY + '" width="' + barW + '" height="' + pH + '" rx="2"><title>' + esc(title) + "</title></rect>");
+      }
+      if (row.actualSpend > 0) {
+        parts.push('<rect class="bar-actual" x="' + xActual + '" y="' + sY + '" width="' + barW + '" height="' + sH + '" rx="2"><title>' + esc(title) + "</title></rect>");
+      }
+      if (row.gap > 0) {
+        parts.push('<line class="gap-line" x1="' + cx + '" y1="' + aY + '" x2="' + cx + '" y2="' + pY + '"/>');
+        parts.push('<circle class="gap-dot" cx="' + cx + '" cy="' + (pY - 3) + '" r="2.4"><title>' + esc("R" + row.round + " 缺口 " + fmt(row.gap)) + "</title></circle>");
+      }
+      if (row.actualUpgrade) {
+        var markY = Math.min(aY, pY, sY) - 7;
+        parts.push('<path class="up-mark" d="M ' + cx + ' ' + markY + ' l -4 7 h 8 z"><title>' + esc("R" + row.round + " 升本" + (row.actualUpgradeCount > 1 ? " ×" + row.actualUpgradeCount : "") + " → L" + row.levelAfter) + "</title></path>");
+      }
+      parts.push('<text class="x-label ' + (row.actualUpgrade ? "up" : "") + '" x="' + cx + '" y="' + (h - 13) + '" text-anchor="middle">R' + row.round + "</text>");
+    });
+
+    $("chart").innerHTML = '<svg viewBox="0 0 ' + w + " " + h + '" role="img" aria-label="' +
+      esc(route.name + " 的逐回合资金流：蓝色为可用资金，虚线为计划支出，金色为实际支出，红点为缺口") + '">' + parts.join("") + "</svg>";
+    $("chart-sub").textContent = route.name + " · 共 " + rows.length + " 回合 · 纵轴最高 " + yMax + " 资金 · 切换标签只改变查看对象";
+  }
+
+  function renderLevelStrip(route) {
+    $("level-strip").innerHTML = route.rows.map(function (row) {
+      return '<div class="level-cell lv-' + row.levelAfter + (row.actualUpgrade ? " up" : "") + '" title="R' + row.round + ' 结束等级 L' + row.levelAfter + '">' +
+        "<span>R" + row.round + "</span><b>L" + row.levelAfter + "</b></div>";
+    }).join("");
+  }
+
+  function renderComparison(result) {
+    var head = "<thead><tr><th>路线</th><th>L2</th><th>L3</th><th>L4</th><th>L5</th><th>L6</th><th>计划支出</th><th>实际支出</th><th>缺口</th><th>首个缺口</th><th>最紧回合</th><th>期末结余</th><th>期末</th></tr></thead>";
+    var body = result.routes.map(function (route) {
+      var risk = routeRisk(route);
+      var cells = [2, 3, 4, 5, 6].map(function (lv) {
+        return "<td>" + (route.firstLevelRound[lv] ? "R" + route.firstLevelRound[lv] : '<span class="muted">—</span>') + "</td>";
+      }).join("");
+      var last = route.rows[route.rows.length - 1];
+      var lastLeft = last ? last.leftover : 0;
+      return '<tr class="' + (state.selectedRoute === route.id ? "selected" : "") + '">' +
+        '<td class="route-name">' + route.id + " · " + esc(route.name) + "</td>" +
+        cells +
+        "<td>" + fmt(route.totalPlanned) + "</td>" +
+        "<td>" + fmt(route.totalActual) + "</td>" +
+        '<td class="' + (route.totalGap > 0 ? "danger" : "good") + '">' + fmt(route.totalGap) + "</td>" +
+        "<td>" + (risk.firstGap ? "R" + risk.firstGap + (risk.firstGapPhase ? " · " + risk.firstGapPhase : "") : "—") + "</td>" +
+        "<td>" + (risk.minRound ? "R" + risk.minRound + " / " + fmt(risk.minLeft) : "—") + "</td>" +
+        "<td>" + fmt(lastLeft) + "</td>" +
+        "<td>L" + route.finalLevel + "</td></tr>";
+    }).join("");
+    $("comparison-table").innerHTML = head + "<tbody>" + body + "</tbody>";
+  }
+
+  function detailHtml(row, route, config, mode) {
+    var nextPrice = row.levelAfter >= 6 ? 0 : Calc.basePrice(mode, row.levelAfter, config.upgradeCustom);
+    var lines = [];
+    lines.push('<div class="detail-line"><span>可用资金</span><b>' + fmt(row.available) + "</b></div>");
+    lines.push('<div class="detail-line"><span>基础收入 + 结转 + 利息 + 存折 + 经济效果</span><b>' + fmt(row.income) + " + " + fmt(row.carryIn) + " + " + fmt(row.interest) + " + " + fmt(row.depositIncome) + " + " + fmt(row.econIncome) + "</b></div>");
+    if (row.econLabels && row.econLabels.length) lines.push('<div class="detail-line"><span>经济效果来源</span><b>' + esc(row.econLabels.join("；")) + "</b></div>");
+    if (row.econNotes && row.econNotes.length) lines.push('<div class="detail-line"><span>条件/触发状态</span><b>' + esc(row.econNotes.join("；")) + "</b></div>");
+    if (row.depositSkipped) lines.push('<div class="detail-line"><span>定期存折</span><b class="num-neg">本回合资金不足，未买入</b></div>');
+    lines.push('<div class="detail-line"><span>本回合升级价</span><b>' + (row.levelBefore >= 6 ? "—" : fmt(row.priceBefore)) + (row.upgradeDiscount > 0 ? "（折扣 " + fmt(row.upgradeDiscount) + "）" : "") + "</b></div>");
+    lines.push('<div class="detail-line"><span>计划：升本 + 刷新 + 购牌 + 其他</span><b>' + fmt(row.desiredUpgradeCost) + "（" + (row.desiredUpgradeCount || 0) + "级） + " + fmt(row.refreshCost) + "（" + fmt(row.refresh) + "次，免费" + fmt(row.freeRefresh) + "） + " + fmt(row.buyCost) + "（预算" + fmt(row.buy) + "，折扣" + fmt(row.buyDiscount) + "） + " + fmt(row.other) + " = " + fmt(row.planned) + "</b></div>");
+    lines.push('<div class="detail-line"><span>缺口</span><b class="' + (row.gap > 0 ? "num-neg" : "") + '">' + fmt(row.gap) + "</b></div>");
+    lines.push('<div class="detail-line"><span>回退规则</span><b>' + esc(row.fallback || "无需回退") + "</b></div>");
+    lines.push('<div class="detail-line"><span>实际：升本 + 刷新实付 + 购牌实付 + 其他</span><b>' + fmt(row.actualUpgradeCost) + "（" + (row.actualUpgradeCount || 0) + "级） + " + fmt(row.actualRefreshCost) + " + " + fmt(row.actualBuyCost) + " + " + fmt(row.actualOther) + " = " + fmt(row.actualSpend) + "</b></div>");
+    var carryText = config.strategy === "cannott" ? "结转" : (config.strategy === "laoli" ? (row.round <= 2 ? "暂存至 R3" : "清零") : "清零");
+    lines.push('<div class="detail-line"><span>结余 / 处理</span><b>' + fmt(row.leftover) + " / " + carryText + "</b></div>");
+    if (row.actualUpgrade) {
+      var nextText = row.levelAfter >= 6 ? "已满级" : "下一级价 " + fmt(nextPrice);
+      lines.push('<div class="detail-line"><span>升级后</span><b>L' + row.levelAfter + (row.actualUpgradeCount > 1 ? "（+" + row.actualUpgradeCount + "级）" : "") + " · " + nextText + "</b></div>");
+    }
+    var incomeTag = config.incomeMode === "preset" ? "收入：n18 实测" : "收入：自定义";
+    var upgradeTag = mode.upgradeStatus === "confirmed" ? "升级价：已确认" : (mode.upgradeStatus === "assumed" ? "升级价：按高难匹配（口径）" : "升级价：推定");
+    var anyBounty = (config.bounties.r3 && config.bounties.r3.enabled) || (config.bounties.r9 && config.bounties.r9.enabled);
+    var bountyTag = anyBounty ? "悬赏：手动情景" : "悬赏：未选择";
+    var econTag = config.econEffects && config.econEffects.length ? "经济效果：" + config.econEffects.length + "条" : "经济效果：无";
+    var depositNote = config.deposit.enabled ? "；存折按“买入/持有/装备销毁”模型" : "";
+    var bountyNote = anyBounty ? "；悬赏只计已勾选兑现的场次" : "；悬赏未选择";
+    lines.push('<p class="detail-note"><span class="rule-tag">' + incomeTag + '</span><span class="rule-tag">' + upgradeTag + '</span><span class="rule-tag">' + bountyTag + '</span><span class="rule-tag">' + econTag + '</span> 随机商店未计入' + bountyNote + depositNote + '。</p>');
+    return '<div class="detail-grid">' + lines.join("") + "</div>";
+  }
+
+  function renderLedger(route, config, mode) {
+    var head = "<thead><tr><th>回合</th><th>收入</th><th>结转</th><th>可用</th><th>升级价</th><th>计划</th><th>实际</th><th>缺口</th><th>结余</th><th>等级</th><th>结果</th></tr></thead>";
+    var body = route.rows.map(function (row) {
+      var open = !!state.openRows[row.round];
+      var incomeTotal = row.income + row.interest + row.depositIncome + row.econIncome;
+      var result = "—";
+      var tagCls = "";
+      var tagText = "";
+      if (row.actualUpgrade) {
+        result = "升 L" + row.levelAfter + (row.actualUpgradeCount > 1 ? "（" + row.actualUpgradeCount + "级）" : "");
+        tagCls = "up";
+        tagText = "升本";
+      } else if (row.stopped) {
+        result = "停止";
+        tagCls = "gap";
+        tagText = "停止";
+      } else if (row.gap > 0) {
+        result = row.desiredUpgrade ? "顺延" : "削减";
+        tagCls = row.desiredUpgrade ? "defer" : "gap";
+        tagText = row.desiredUpgrade ? "顺延" : "削减";
+      }
+      var priceText = row.levelBefore >= 6 ? "—" : fmt(row.priceBefore);
+      return '<tr class="ledger-row' + (open ? " open" : "") + '" data-round="' + row.round + '">' +
+        '<td data-label="回合"><button type="button" class="row-toggle" aria-expanded="' + open + '" data-toggle="' + row.round + '">R' + row.round + "</button></td>" +
+        '<td data-label="收入">' + fmt(incomeTotal) + "</td>" +
+        '<td data-label="结转">' + fmt(row.carryIn) + "</td>" +
+        '<td data-label="可用">' + fmt(row.available) + "</td>" +
+        '<td data-label="升级价">' + priceText + "</td>" +
+        '<td data-label="计划">' + fmt(row.planned) + "</td>" +
+        '<td data-label="实际">' + fmt(row.actualSpend) + "</td>" +
+        '<td data-label="缺口" class="' + (row.gap > 0 ? "num-neg" : "") + '">' + fmt(row.gap) + "</td>" +
+        '<td data-label="结余">' + fmt(row.leftover) + "</td>" +
+        '<td data-label="等级">L' + row.levelAfter + "</td>" +
+        '<td data-label="结果">' + result + (tagCls ? ' <span class="tag ' + tagCls + '">' + tagText + "</span>" : "") + "</td>" +
+        "</tr>" +
+        '<tr class="detail-row" data-detail="' + row.round + '"' + (open ? "" : " hidden") + '><td colspan="11">' + detailHtml(row, route, config, mode) + "</td></tr>";
+    }).join("");
+    $("ledger").innerHTML = head + "<tbody>" + body + "</tbody>";
+    $("ledger-footnote").textContent = "“计划”是这回合想花的钱；“实际”是按你选择的回退规则真正能执行的部分。缺口 = 计划 − 可用；结余 = 可用 − 实际，默认清零，坎诺特才结转。";
+
+    Array.prototype.forEach.call($("ledger").querySelectorAll("[data-toggle]"), function (btn) {
+      btn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var r = btn.getAttribute("data-toggle");
+        state.openRows[r] = !state.openRows[r];
+        renderLedger(route, config, mode);
+      });
+    });
+    Array.prototype.forEach.call($("ledger").querySelectorAll(".ledger-row"), function (tr) {
+      tr.addEventListener("click", function () {
+        var r = tr.getAttribute("data-round");
+        state.openRows[r] = !state.openRows[r];
+        renderLedger(route, config, mode);
+      });
+    });
+  }
+
+  function statusItems(result) {
+    var items = [];
+    if (result.config.incomeMode === "preset") {
+      items.push("<strong>收入：</strong>n18 独立实测 R1=4 起每回合 +1，R8=11 封顶；其他模式若不同，可切“自定义逐回合”。");
+    }
+    if (result.mode.upgradeStatus === "pending") {
+      items.push("<strong>升级价待核对：</strong>" + esc(result.mode.short) + " 的升级价表暂按推定值，确认后会改。");
+    } else if (result.mode.upgradeStatus === "assumed") {
+      items.push("<strong>升级价口径：</strong>" + esc(result.mode.short) + " 按回合数匹配高难表；低难视为完全一致（你的口径，非官方确认）。");
+    }
+    if (result.config.deposit.enabled) {
+      var dm = result.config.deposit.mode;
+      var dmText = dm === "immediate" ? "立即装备销毁" : (dm === "none" ? "仅持有不装备" : "持有后装备销毁");
+      items.push("<strong>定期存折：</strong>" + dmText + "；买入价 " + result.config.deposit.cost + "，装备价值 = 1 + 持有回合数。");
+    }
+    if (result.config.chainUpgrade) {
+      items.push("<strong>连续升本已开启：</strong>同一休整期会按剩余资金连续升，每次价格重置；这是可选的激进假设。");
+    }
+    if (result.config.strategy === "laoli") {
+      items.push("<strong>老鲤：</strong>R1/R2 结余暂存，R3 休整释放；R3 的 1 名随机 2 阶 + 1 名随机 4 阶干员未折成资金。整备 +1/+2 请用经济效果预设。");
+    }
+    if (result.config.econEffects && result.config.econEffects.length) {
+      items.push("<strong>经济效果：</strong>已按你填写的 " + result.config.econEffects.length + " 条效果计入；折扣/免费刷新按对应字段扣减，不当作固定收入。随机类用期望值。");
+      var conditionalEffects = result.config.econEffects.filter(function (e) {
+        return ["conditionalFunds", "saleOnce", "freeRefreshOnce"].indexOf(e.type) >= 0;
+      });
+      if (conditionalEffects.length) {
+        var triggeredEffects = conditionalEffects.filter(function (e) { return e.realized; });
+        items.push("<strong>条件效果：</strong>已触发 " + triggeredEffects.length + "/" + conditionalEffects.length + " 条；未触发记 0。出售只计一次，不按每回合重复。");
+      }
+    }
+    if (result.config.vision && result.config.vision.enabled) {
+      var v = result.config.vision;
+      items.push("<strong>远见：</strong>起始 " + v.startLayers + " 层，每回合 +" + v.perRound + "；每 10 层 +2 资金，进入下一休整期时发放" + (v.applyDiscount ? "；80/150 层仅远见干员购买折扣，按购牌预算 " + v.buyShare + "% 估算" : "") + "。");
+    }
+    var enabledBounties = [];
+    ["r3", "r9"].forEach(function (key) {
+      var b = result.config.bounties[key];
+      if (b && b.enabled) enabledBounties.push(b);
+    });
+    if (enabledBounties.length) {
+      var realizedCount = 0;
+      enabledBounties.forEach(function (b) {
+        b.outcomes.forEach(function (x) { if (x) realizedCount += 1; });
+      });
+      items.push("<strong>悬赏：</strong>已选 " + enabledBounties.length + " 个事件，已勾选兑现 " + realizedCount + " 场；未勾选场次记 0。奖励归击倒者，页面只记你实际获得的场次；每场战斗后的下一休整期到账。");
+    } else {
+      items.push("<strong>悬赏默认未选择：</strong>R3/R9 两个事件独立；只有勾选“兑现”的场次才计收入。");
+    }
+    return items;
+  }
+
+  function render(result) {
+    if (!result) result = state.lastResult;
+    if (!result) {
+      try {
+        result = Calc.simulate(readConfig(), currentMode());
+      } catch (err) {
+        console.error(err);
+        return;
+      }
+    }
+    state.lastResult = result;
+    var mode = result.mode;
+    var config = result.config;
+    var route = result.routes.filter(function (r) { return r.id === state.selectedRoute; })[0] || result.routes[0];
+    if (!route) return;
+
+    $("result-title").textContent = mode.short + " · R" + config.startRound + "–R" + config.endRound;
+    var incomeLabel = config.incomeMode === "preset" ? "n18 实测收入" : config.incomeMode === "flat" ? "固定 " + config.incomeFlat : "自定义收入";
+    $("result-meta").textContent = "起始 L" + config.level + " · 起始资金 " + config.startFunds + " · " + incomeLabel + " · 悬赏按勾选兑现";
+
+    $("status-banner").innerHTML = statusItems(result).map(function (x) { return "<p>" + x + "</p>"; }).join("");
+
+    renderCards(result);
+    renderTabs(result);
+    renderRiskSummary(route);
+    renderChart(route, config, mode);
+    renderLevelStrip(route);
+    renderComparison(result);
+    renderLedger(route, config, mode);
+    $("ledger-route-chip").textContent = route.id + " · " + route.name;
+    var updated = $("result-updated");
+    if (updated) {
+      var now = new Date();
+      var time = now.toLocaleTimeString("zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit" });
+      updated.textContent = "已按当前输入更新 · R" + config.startRound + "–R" + config.endRound + " · " + time;
+      updated.classList.remove("flash");
+      void updated.offsetWidth;
+      updated.classList.add("flash");
+    }
+  }
+
+  function scheduleRender() {
+    if (renderTimer) clearTimeout(renderTimer);
+    renderTimer = setTimeout(function () {
+      renderTimer = null;
+      try {
+        var config = readConfig();
+        var mode = currentMode();
+        var result = Calc.simulate(config, mode);
+        state.lastResult = result;
+        render(result);
+      } catch (err) {
+        console.error(err);
+        $("status-banner").innerHTML = "<p><strong>计算出错：</strong>" + esc(err.message || String(err)) + "</p>";
+        $("result-updated").textContent = "计算出错，请检查输入";
+      }
+    }, 60);
+  }
+
+  function validateForm() {
+    var fields = $("controls-form").querySelectorAll("input[type=number]");
+    var err = $("form-error");
+    var first = null;
+    var firstLabel = "";
+    Array.prototype.forEach.call(fields, function (el) {
+      var valid = el.checkValidity();
+      if (!valid) {
+        el.setAttribute("aria-invalid", "true");
+        if (!first) {
+          first = el;
+          var label = el.closest("label");
+          var span = label ? label.querySelector("span") : null;
+          firstLabel = span ? span.textContent : (el.id || "输入项");
+        }
+      } else {
+        el.removeAttribute("aria-invalid");
+      }
+    });
+    if (first) {
+      err.hidden = false;
+      err.textContent = firstLabel + " 超出允许范围；请调整到范围内，结果会在修正后更新。";
+    } else {
+      err.hidden = true;
+      err.textContent = "";
+    }
+    return !first;
+  }
+
+  function onFormInput(e) {
+    var id = e.target && e.target.id;
+    if (id === "upgradePrice") state.priceManual = true;
+    if (id === "mode") {
+      state.priceManual = false;
+      var mode = currentMode();
+      $("endRound").value = mode.rounds;
+      $("targetRound").value = Math.min(Number($("targetRound").value) || 4, mode.rounds);
+      $("depositCashOutRound").value = Math.min(Number($("depositCashOutRound").value) || mode.rounds, mode.rounds);
+      autoPrice();
+    }
+    if (id === "level" || id === "stayedRounds") {
+      if (!state.priceManual) autoPrice();
+    }
+    syncUI();
+    if (!validateForm()) {
+      showToast("请先修正超出范围的输入");
+      return;
+    }
+    if (id === "customPlanEnabled") {
+      if ($("customPlanEnabled").checked) state.selectedRoute = "C";
+      renderPlan();
+    }
+    if (e.type === "change" && (id === "mode" || id === "startRound" || id === "endRound")) {
+      renderEconList();
+      renderBounties();
+      renderPlan();
+    }
+    scheduleRender();
+  }
+
+  function showToast(text) {
+    var t = $("toast");
+    t.textContent = text;
+    t.classList.add("show");
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(function () { t.classList.remove("show"); }, 2200);
+  }
+
+  function encodeUnicode(str) {
+    return btoa(encodeURIComponent(str).replace(/%([0-9A-F]{2})/g, function (m, p) {
+      return String.fromCharCode(parseInt(p, 16));
+    }));
+  }
+  function decodeUnicode(str) {
+    return decodeURIComponent(Array.prototype.map.call(atob(str), function (c) {
+      return "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2);
+    }).join(""));
+  }
+
+  function copyShare() {
+    if (!validateForm()) {
+      showToast("请先修正超出范围的输入");
+      return;
+    }
+    try {
+      var config = readConfig();
+      var payload = encodeUnicode(JSON.stringify(config));
+      var url = location.href.split("#")[0] + "#cfg=" + payload;
+      try { history.replaceState(null, "", url); } catch (err) { /* file:// 可能不允许 */ }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function () {
+          showToast("分享链接已复制");
+        }).catch(function () {
+          showToast("链接已写入地址栏，可手动复制");
+        });
+      } else {
+        showToast("链接已写入地址栏，可手动复制");
+      }
+    } catch (err) {
+      showToast("生成链接失败：" + (err.message || err));
+    }
+  }
+
+  function loadFromHash() {
+    var hash = location.hash || "";
+    if (hash.indexOf("#cfg=") !== 0) return false;
+    try {
+      var json = decodeUnicode(hash.slice(5));
+      var c = JSON.parse(json);
+      if (!c || typeof c !== "object") return false;
+      applyConfig(c, true);
+      if (c.modeKey && Rules.MODES[c.modeKey]) $("mode").value = c.modeKey;
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function bind() {
+    $("controls-form").addEventListener("input", onFormInput);
+    $("controls-form").addEventListener("change", onFormInput);
+    $("recalc-price").addEventListener("click", function () {
+      state.priceManual = false;
+      autoPrice();
+      syncUI();
+      scheduleRender();
+    });
+    var resetDialog = $("reset-dialog");
+    function doReset() {
+      applyConfig(defaults(), false);
+      autoPrice();
+      syncUI();
+      state.openRows = {};
+      state.openRows[Number($("startRound").value) || 1] = true;
+      state.selectedRoute = "A";
+      try { history.replaceState(null, "", location.href.split("#")[0]); } catch (err) { /* file:// 可能不允许 */ }
+      validateForm();
+      scheduleRender();
+      showToast("已恢复默认值");
+    }
+    $("reset").addEventListener("click", function () {
+      if (resetDialog && typeof resetDialog.showModal === "function") {
+        resetDialog.returnValue = "";
+        try {
+          resetDialog.showModal();
+          return;
+        } catch (err) { /* 旧浏览器/测试环境回退到 confirm */ }
+      }
+      if (window.confirm("恢复默认值会清除当前所有输入，确定继续？")) doReset();
+    });
+    if (resetDialog) {
+      resetDialog.addEventListener("close", function () {
+        if (resetDialog.returnValue === "confirm") doReset();
+        resetDialog.returnValue = "";
+      });
+    }
+    $("share").addEventListener("click", copyShare);
+    $("econAdd").addEventListener("click", addEconPreset);
+    $("econ-list").addEventListener("input", onEconInput);
+    $("econ-list").addEventListener("change", onEconInput);
+    $("econ-list").addEventListener("click", onEconClick);
+    $("bounty-list").addEventListener("input", onBountyInput);
+    $("bounty-list").addEventListener("change", onBountyInput);
+    $("bounty-list").addEventListener("click", onBountyClick);
+    $("custom-plan").addEventListener("input", onPlanInput);
+    $("custom-plan").addEventListener("change", onPlanInput);
+    $("custom-plan-wrap").addEventListener("click", onPlanClick);
+    var jump = document.querySelector(".mobile-result-jump");
+    if (jump && "IntersectionObserver" in window) {
+      new IntersectionObserver(function (entries) {
+        jump.classList.toggle("is-hidden", entries[0].isIntersecting);
+      }, { rootMargin: "0px 0px -20% 0px", threshold: 0.02 }).observe($("results"));
+    }
+  }
+
+  function init() {
+    populateModes();
+    populateSources();
+    applyConfig(defaults(), false);
+    var loaded = loadFromHash();
+    if (!loaded) {
+      state.priceManual = false;
+      autoPrice();
+      syncUI();
+    }
+    state.openRows[Number($("startRound").value) || 1] = true;
+    bind();
+    scheduleRender();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>
